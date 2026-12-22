@@ -126,7 +126,7 @@
     features: [['road', '从路网开始', '手动建设支路、主干道和快速路，可设置收费'], ['city', '规划后发展', '划分住宅、商业和工业用地，人口与岗位逐步增长'], ['bus', '自己安排公交', '沿已建道路设置站点，调整车辆、班次和票价'], ['gate', '接入外地交通', '地图四侧设有城际接驳点，地铁线路可连接外部客流']],
     highlights: [[2026, '开始规划新城']],
     geo: sandboxGeo, data: sandboxData, extent: null, zoneChange: null,
-    cfg: Object.assign({}, MAPS.gz.cfg, { START: { y: 2026, m: 1, d: 1 }, growth: sandboxGrowth, macro: null }),
+    cfg: Object.assign({}, MAPS.gz.cfg, { START: { y: 2026, m: 1, d: 1, minute: 6 * 60 }, growth: sandboxGrowth, macro: null }),
     cam: { cx: 136, cy: 133, zoom: 16 },
   });
   // 默认命名、地名搜索和坐标对齐使用同一份清理后的地点。
