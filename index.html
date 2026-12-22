@@ -2,55 +2,341 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0c151d">
-  <meta name="description" content="城市与地铁：从分区、道路到地铁线网，规划一座会随交通一起成长的城市。">
-  <title>城市与地铁 · 城市规划原型</title>
-  <link rel="stylesheet" href="src/style.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>城市与地铁</title>
+  <meta name="author" content="VinsonFung">
+  <meta name="copyright" content="Copyright © 2026 VinsonFung. Non-commercial use only. All rights reserved.">
+  <meta name="description" content="城市与地铁 v3.4：3D 单人地铁规划与城市经营游戏，有青岛、成都、广州—佛山、北京、上海等二十个真实城市剧本和青湾教程。支持简体中文、繁体中文和英语，桌面与手机均可游玩。">
+  <meta name="theme-color" content="#eaf1f7">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <script>
+    // 首帧即应用主题，避免浅色闪烁
+    (function () {
+      var s = null, t = 'auto';
+      try { s = JSON.parse(localStorage.getItem('cm1.settings') || 'null'); t = (s && s.theme) || localStorage.getItem('cm1.theme') || 'auto'; } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', t);
+      var z = s && Number(s.uiScale) > 0 && isFinite(Number(s.uiScale)) ? Number(s.uiScale) : 1;
+      if (window.matchMedia && window.matchMedia('(max-width: 760px), (max-width: 1024px) and (max-height: 520px) and (pointer: coarse)').matches) z = Math.max(0.85, z * 0.9);
+      document.documentElement.style.setProperty('--uiz', String(z));
+    })();
+  </script>
+  <style>
+    #boot { position:fixed; inset:0; z-index:2147483646; display:grid; place-items:center; overflow:auto; isolation:isolate; font:14px system-ui,"Microsoft YaHei",sans-serif; color:#f4fbff; background:radial-gradient(ellipse at 50% 44%,#173655,#08192f 68%,#061325); transition:opacity .28s; }
+    #boot::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#6dbcf409 1px,transparent 1px),linear-gradient(#6dbcf409 1px,transparent 1px); background-size:42px 42px; mask-image:radial-gradient(ellipse,#000,transparent 85%); }
+    #boot .boot-center { box-sizing:border-box; padding:24px 0; text-align:center; width:min(78vw,410px); }
+    #boot img { width:clamp(60px,14vh,104px); height:auto; filter:drop-shadow(0 5px 24px #3ca7ec55); animation:boot-arrive .6s ease-out both; }
+    #boot h1 { font-size:clamp(24px,6vw,38px); margin:8px auto 0; font-weight:800; line-height:1.35; color:white; letter-spacing:.09em; }
+    #boot small { display:block; font:600 11px/2.3 system-ui; color:#a8caeb; letter-spacing:.31em; }
+    #boot .boot-line { position:relative; height:5px; margin:clamp(32px,7vh,66px) 5px 19px; background:#39516d; border-radius:6px; }
+    #boot .boot-line::after { content:""; position:absolute; inset:-5px -7px; background:radial-gradient(circle at center,#0c2038 0 3px,#daeeff 3.5px 5.5px,transparent 6px) center/20% 100% repeat-x; }
+    #boot .boot-done { position:relative; width:var(--loaded,0%); height:100%; border-radius:6px; background:linear-gradient(90deg,#2ca3fe,#68ffe7); transition:width .22s ease; box-shadow:0 0 12px #63f5ea66; }
+    #boot .boot-train { position:absolute; right:-13px; bottom:7px; width:36px; height:13px; border-radius:3px 10px 3px 3px; background:#effaff; border-bottom:3px solid #42cbbc; animation:boot-ride .64s ease-in-out infinite alternate; }
+    #boot .boot-train::before { content:""; position:absolute; inset:3px 2px 3px 3px; border-radius:1px 5px 1px 1px; background:repeating-linear-gradient(90deg,#203e5b 0 6px,transparent 6px 8px); }
+    #boot .boot-train::after { content:""; position:absolute; top:8px; right:0; width:4px; height:2px; background:#fff; box-shadow:4px 0 8px 2px #fff9; }
+    #boot .boot-label { display:flex; gap:10px; justify-content:space-between; align-items:baseline; line-height:1.6; text-align:left; color:#bfd8f2; }
+    #boot output { color:#72ede0; font-variant-numeric:tabular-nums; }
+    #boot button { margin:18px auto 0; padding:10px 24px; border:0; border-radius:12px; background:#74e7e0; color:#091f36; cursor:pointer; font-weight:700; }
+    #boot [hidden] { display:none; }
+    #boot.ready { opacity:0; pointer-events:none; }
+    @keyframes boot-ride { to { transform:translateY(-1.5px) } }
+    @keyframes boot-arrive { from { opacity:0; transform:translateY(9px) } }
+    @media (prefers-reduced-motion:reduce) { #boot,#boot * { animation:none!important; transition:none!important; } }
+  </style>
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="城市与地铁首页"><span class="brand-mark">M</span><span><b>城市与地铁</b><small>URBAN TRANSIT PLANNER</small></span></a>
-    <div class="city-name"><span class="eyebrow">SANDBOX CITY</span><strong>新城 · 规划局</strong><span class="status-pill"><i></i>运营中</span></div>
-    <div class="top-stats">
-      <div><small>人口</small><b id="top-pop">0</b></div>
-      <div><small>财政</small><b id="top-cash">¥ 0</b></div>
-      <div><small>地铁分担</small><b id="top-share">0%</b></div>
+  <canvas id="map" aria-label="城市地图"></canvas>
+  <div id="maplight" aria-hidden="true"></div>
+  <div id="menubg" aria-hidden="true"><div class="mbg-cam"><i class="mbg-l"></i><i class="mbg-d"></i></div></div>
+  <div id="app" inert></div>
+  <noscript><style>#boot,#map,#menubg { display:none }</style>本游戏需要启用 JavaScript。</noscript>
+  <div id="boot">
+    <div class="boot-center">
+      <img src="img/logo-white.png" alt="" width="104" height="104">
+      <h1>城市与地铁</h1><small>CITY AND METRO</small>
+      <div class="boot-line" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="boot-done"><i class="boot-train"></i></div></div>
+      <div class="boot-label"><span role="status">正在加载游戏资源…</span><output>0%</output></div>
+      <button type="button" hidden>重新加载</button>
     </div>
-    <button class="icon-button" id="help-button" aria-label="帮助">?</button>
-  </header>
-
-  <main class="workspace">
-    <aside class="left-rail">
-      <div class="rail-section date-box"><span class="eyebrow">SIMULATION</span><div class="date-line"><b id="date-label">2000年 1月</b><span class="live-dot"></span></div><div class="time-controls"><button id="pause-button" class="pause-button" aria-label="暂停">Ⅱ</button><button class="speed active" data-speed="1">1×</button><button class="speed" data-speed="3">3×</button><button class="speed" data-speed="8">8×</button><button class="speed" data-speed="24">24×</button></div><label class="eco-toggle"><input id="eco-mode" type="checkbox" checked><span class="toggle-ui"></span><span>快进节能绘制</span><small>24× 时降低地图刷新频率</small></label></div>
-      <div class="rail-section tool-section"><div class="section-heading"><span class="eyebrow">规划工具</span><span class="key-hint">选择后点地图</span></div>
-        <button class="tool active" data-tool="select"><span class="tool-icon">↖</span><span><b>查看与统计</b><small>查看街区、道路和交通</small></span><kbd>V</kbd></button>
-        <button class="tool" data-tool="res"><span class="tool-icon zone-res">R</span><span><b>住宅分区</b><small>吸引居民，形成通勤需求</small></span><kbd>1</kbd></button>
-        <button class="tool" data-tool="com"><span class="tool-icon zone-com">C</span><span><b>商业分区</b><small>提供工作岗位与服务</small></span><kbd>2</kbd></button>
-        <button class="tool" data-tool="ind"><span class="tool-icon zone-ind">I</span><span><b>产业分区</b><small>增加就业，也带来货运</small></span><kbd>3</kbd></button>
-        <button class="tool" data-tool="park"><span class="tool-icon zone-park">✳</span><span><b>公园绿地</b><small>提升周边宜居度</small></span><kbd>4</kbd></button>
-        <button class="tool" data-tool="road"><span class="tool-icon">━</span><span><b>道路</b><small>连接街区，支撑发展</small></span><kbd>5</kbd></button>
-        <button class="tool" data-tool="station"><span class="tool-icon station-icon">●</span><span><b>地铁站</b><small>建站后点站，可连成线路</small></span><kbd>6</kbd></button>
-      </div>
-      <div class="rail-section algorithm-card"><div class="section-heading"><span class="eyebrow">SIMULATION ENGINE</span><span class="engine-light"></span></div><b>分区汇总 · 月度路网</b><p>片区共用路径树；交通每月结算，不按画面帧重复寻路。</p><div class="perf-line"><span>上次路网求解</span><strong id="solver-ms">—</strong></div><div class="perf-line"><span>本月累计计算</span><strong id="solver-count">0 次</strong></div></div>
-    </aside>
-
-    <section class="map-stage" aria-label="城市规划地图">
-      <div class="map-toolbar"><div class="map-label"><span class="map-pin">⌖</span><span><b>新城核心区</b><small>规划范围 11 × 7.5 km</small></span></div><div class="map-actions"><button id="reset-view" title="重置视图">⌖ <span>复位</span></button><button id="legend-button">图例</button><button id="clear-tool">撤销</button></div></div>
-      <canvas id="city-map" aria-label="城市网格地图，可点选分区、道路和地铁站"></canvas>
-      <div class="map-foot"><span><i class="legend-dot demand"></i>就业中心</span><span><i class="legend-dot river"></i>河道</span><span id="tool-hint">点击街区查看信息</span></div>
-      <div class="toast" id="toast" role="status"></div>
-    </section>
-
-    <aside class="right-panel">
-      <section class="insight-card selected-card"><div class="section-heading"><span class="eyebrow">SELECTED BLOCK</span><span class="block-id" id="block-id">—</span></div><h2 id="block-title">选择一个街区</h2><p id="block-description">地图上的街区会随着道路、分区与地铁接入情况发展。</p><div class="block-metrics"><div><small>居民</small><b id="block-pop">—</b></div><div><small>岗位</small><b id="block-jobs">—</b></div><div><small>土地价值</small><b id="block-value">—</b></div><div><small>道路拥挤</small><b id="block-traffic">—</b></div></div><button class="ghost-button" id="clear-selection">清除选择</button></section>
-      <section class="insight-card"><div class="section-heading"><span class="eyebrow">CITY PULSE</span><span class="pulse-tag">月度概况</span></div><div class="pulse-row"><span>居民满意度</span><b id="happiness">72 <small>/ 100</small></b></div><div class="meter"><i id="happiness-meter"></i></div><div class="pulse-row"><span>道路拥堵指数</span><b id="congestion">12%</b></div><div class="meter amber"><i id="congestion-meter"></i></div><div class="pulse-row"><span>本月通勤量</span><b id="commute-count">0</b></div><div class="pulse-row"><span>月度净收入</span><b id="monthly-net">¥ 0</b></div></section>
-      <section class="insight-card planning-note"><div class="note-icon">↗</div><div><span class="eyebrow">规划提示</span><p id="planning-tip">先铺设道路并划住宅区，再建商业和产业区；地铁连接住区与就业区后，会分担部分道路通勤。</p></div></section>
-      <section class="insight-card legend-card" id="legend-card"><div class="section-heading"><span class="eyebrow">地图图例</span><button id="close-legend" aria-label="关闭图例">×</button></div><div class="legend-grid"><span><i class="swatch res"></i>住宅</span><span><i class="swatch com"></i>商业</span><span><i class="swatch ind"></i>产业</span><span><i class="swatch park"></i>公园</span><span><i class="swatch road"></i>道路</span><span><i class="swatch metro"></i>地铁</span></div><p class="legend-help">道路可按住拖动连续铺设。点击地铁站可将两站加入同一线路。</p></section>
-    </aside>
-  </main>
-  <footer class="footer"><span>城市规划原型 · 分区、道路与公共交通互相影响</span><span id="footer-status">1× · 模拟待命</span><span>本机运行，不上传存档</span></footer>
-  <dialog id="help-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button><span class="eyebrow">HOW TO PLAN</span><h2>从街区开始规划</h2><p>用左侧工具选择分区或道路，然后点地图。道路支持按住拖动；选“地铁站”时依次点击站点即可连接线路，点击已有线路上的站点可结束当前选取。</p><p>模拟按月更新人口、岗位和出行。交通计算采用片区汇总与缓存的最短路树；在 24× 时地图按需降频绘制，不会按每个居民单独寻路。</p><button class="primary-button">知道了</button></form></dialog>
-  <script type="module" src="src/metro.js?v=planner-20261222-3"></script>
+  </div>
+  <template id="startup">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/util.js"></script>
+  <script src="js/vendor/opencc/cn2t.js"></script>
+  <script src="js/vendor/pinyin/pinyin-pro.js"></script>
+  <script src="js/locales/en.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/accessibility.js"></script>
+  <script src="js/news.js"></script>
+  <script src="js/legal.js"></script>
+  <script src="js/geo_gz.js" type="application/city-metro-geo"></script>
+  <script src="js/geo-index.js"></script>
+  <script src="js/geo.js"></script>
+  <script src="js/data_gz.js"></script>
+  <script src="js/data_tutorial.js"></script>
+  <script src="js/geo_hz.js" type="application/city-metro-geo"></script>
+  <script src="js/map-tiles.js"></script>
+  <script src="js/data_hz.js"></script>
+  <script src="js/geo_hk.js" type="application/city-metro-geo"></script>
+  <script src="js/data_hk.js"></script>
+  <script src="js/geo_tk.js" type="application/city-metro-geo"></script>
+  <script src="js/data_tk.js"></script>
+  <script src="js/geo_tp.js" type="application/city-metro-geo"></script>
+  <script src="js/data_tp.js"></script>
+  <script src="js/geo_pa.js" type="application/city-metro-geo"></script>
+  <script src="js/data_pa.js"></script>
+  <script src="js/geo_wh.js" type="application/city-metro-geo"></script>
+  <script src="js/data_wh.js"></script>
+  <script src="js/geo_sh.js" type="application/city-metro-geo"></script>
+  <script src="js/data_sh.js"></script>
+  <script src="js/geo_bj.js" type="application/city-metro-geo"></script>
+  <script src="js/data_bj.js"></script>
+  <script src="js/geo_ld.js" type="application/city-metro-geo"></script>
+  <script src="js/data_ld.js"></script>
+  <script src="js/geo_sz.js" type="application/city-metro-geo"></script>
+  <script src="js/data_sz.js"></script>
+  <script src="js/geo_sg.js" type="application/city-metro-geo"></script>
+  <script src="js/data_sg.js"></script>
+  <script src="js/geo_ny.js" type="application/city-metro-geo"></script>
+  <script src="js/data_ny.js"></script>
+  <script src="js/geo_sy.js" type="application/city-metro-geo"></script>
+  <script src="js/data_sy.js"></script>
+  <script src="js/geo_nj.js" type="application/city-metro-geo"></script>
+  <script src="js/data_nj.js"></script>
+  <script src="js/geo_mi.js" type="application/city-metro-geo"></script>
+  <script src="js/data_mi.js"></script>
+  <script src="js/geo_tj.js" type="application/city-metro-geo"></script>
+  <script src="js/data_tj.js"></script>
+  <script src="js/geo_cq.js" type="application/city-metro-geo"></script>
+  <script src="js/data_cq.js"></script>
+  <script src="js/geo_cd.js" type="application/city-metro-geo"></script>
+  <script src="js/data_cd.js"></script>
+  <script src="js/geo_qd.js" type="application/city-metro-geo"></script>
+  <script src="js/data_qd.js"></script>
+  <script src="js/terminals.js"></script>
+  <script src="js/traits.js"></script>
+  <script src="js/maps.js"></script>
+  <script src="js/juris.js"></script>
+  <script src="js/eventfx.js"></script>
+  <script src="js/data_eras.js"></script>
+  <script src="js/facility.js"></script>
+  <script src="js/eras.js"></script>
+  <script src="js/city.js"></script>
+  <script src="js/metro.js"></script>
+  <script src="js/road-kernel.js"></script>
+  <script src="js/sim.js"></script>
+  <script src="js/bgnet.js"></script>
+  <script src="js/economy.js"></script>
+  <script src="js/guangfo.js"></script>
+  <script src="js/taskplans.js"></script>
+  <script src="js/macro.js"></script>
+  <script src="js/citylink.js"></script>
+  <script src="js/simplan.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/milestones.js"></script>
+  <script src="js/sim-stamp.js"></script>
+  <script src="js/traffic-cache.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/road-plan.js"></script>
+  <script src="js/native-mesh.js"></script>
+  <script src="js/native-parcels.js"></script>
+  <script src="js/native-trains.js"></script>
+  <script src="js/native-buildings.js"></script>
+  <script src="js/native-estates.js"></script>
+  <script src="js/native-sites.js"></script>
+  <script src="js/vendor/three/three.min.js"></script>
+  <script src="js/models3d.js"></script>
+  <script src="js/models3d-landmarks.js"></script>
+  <script src="js/rail-view.js"></script>
+  <script src="js/actors3d.js"></script>
+  <script src="js/artifact3d.js"></script>
+  <script src="js/render-core.js"></script>
+  <script src="js/site-walks.js"></script>
+  <script src="js/sites.js"></script>
+  <script src="js/game-gpu.js"></script>
+<script src="js/view3d.js"></script>
+  <script src="js/festivals.js"></script>
+  <script src="js/flights3d.js"></script>
+  <script src="js/metro3d.js"></script>
+  <script src="js/groundgl.js"></script>
+  <script src="js/buildings.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/scenery.js"></script>
+  <script src="js/agents.js"></script>
+  <script src="js/ferry-model.js"></script>
+<script src="js/bgtransit.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/keys.js"></script>
+  <script src="js/grid.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/soundscape.js"></script>
+  <script src="js/tools.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/screens.js"></script>
+  <script src="js/sketch.js"></script>
+  <script src="js/pages.js"></script>
+  <script src="js/corp.js"></script>
+  <script src="js/fleet.js"></script>
+  <script src="js/impact.js"></script>
+  <script src="js/journey.js"></script>
+  <script src="js/folks.js"></script>
+  <script src="js/voices.js"></script>
+  <script src="js/takeover.js"></script>
+  <script src="js/opsapp.js"></script>
+  <script src="js/todo.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/netlayout.js"></script>
+  <script src="js/netmap.js"></script>
+  <script src="js/netreplay.js"></script>
+  <script src="js/review.js"></script>
+  <script src="js/follow.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/quick.js"></script>
+  <script src="js/v22-ui.js"></script>
+  <script src="js/menubg-data.js"></script>
+  <script src="js/menubg.js"></script>
+  <script src="js/main.js"></script>
+  </template>
+  <script>
+  // 启动期间加载通用资源与当前主题的预览。完整地图由开局和读档按需加载。
+  (() => {
+    const boot = document.getElementById('boot'), track = boot.querySelector('.boot-line');
+    const label = boot.querySelector('[role=status]'), percent = boot.querySelector('output'), retry = boot.querySelector('button');
+    const source = document.getElementById('startup').content;
+    const files = [...source.querySelectorAll('script[src]:not([type])')];
+    let lang;
+    try { lang = JSON.parse(localStorage.getItem('cm1.settings') || '{}').language; } catch (_) {}
+    const en = lang === 'en', tw = lang === 'zh-TW';
+    const msg = (cn, trad, english) => en ? english : tw ? trad : cn;
+    if (tw) boot.querySelector('h1').textContent = '城市與地鐵';
+    if (en) { boot.querySelector('h1').textContent = 'City and Metro'; boot.querySelector('small').hidden = true; }
+    track.setAttribute('aria-label', msg('加载进度','載入進度','Loading progress'));
+    label.textContent = msg('正在加载游戏资源…','正在載入遊戲資源…','Loading game resources…');
+    retry.textContent = msg('重新加载','重新載入','Reload');
+    retry.onclick = () => location.reload();
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    const images = ['img/logo-white.png', 'img/logo-navy.png', 'img/menu-bg-light.webp?v=d02e80db4e24f49d', 'img/menu-bg-dark.webp?v=fc4fcf2fa22dd1c2'];
+    const previews = source.querySelectorAll('script[type="application/city-metro-geo"]').length + 1;
+    let total = files.length + images.length + previews + 2; // 样式表与菜单就绪各占一项
+    let count = 0, stopped = false, timer, imageTimer;
+    let remaining = images.length + previews, ready = false;
+    const phase = (cn, trad, english) => { if (!stopped) label.textContent = msg(cn, trad, english); };
+    function fail(name) {
+      if (stopped) return;
+      stopped = true; clearTimeout(timer); clearTimeout(imageTimer);
+      label.textContent = msg('加载失败，请检查网络后重试。','載入失敗，請檢查網路後重試。','Loading failed. Check your connection and try again.') + (name ? ' ' + name.split('/').pop().split('?')[0] : '');
+      retry.hidden = false;
+    }
+    function guard() { clearTimeout(timer); timer = setTimeout(() => fail(''),60000); }
+    function loaded(increment = 1) {
+      if (stopped) return;
+      guard();
+      count += increment;
+      const n = Math.floor(count * 100 / total);
+      percent.textContent = n + '%';
+      track.setAttribute('aria-valuenow', n);
+      boot.style.setProperty('--loaded', n + '%');
+      if (count === total) {
+        stopped = true; clearTimeout(timer); clearTimeout(imageTimer);
+        window.removeEventListener('error', onError);
+        label.textContent = msg('加载完成','載入完成','Ready');
+        document.getElementById('app').inert = false;
+        requestAnimationFrame(() => {
+          boot.classList.add('ready');
+          setTimeout(() => boot.remove(), 300);
+          setTimeout(() => {
+            if (window.requestIdleCallback) window.requestIdleCallback(CM.prewarmLastMap, {timeout: 2500});
+            else CM.prewarmLastMap();
+          }, 1500);
+        });
+      }
+    }
+    function onError(e) { if (e.filename && e.filename.includes('/js/')) fail(e.filename); }
+    window.addEventListener('error', onError);
+    window.addEventListener('metro-ready', () => {
+      ready = true;
+      loaded();
+      if (!remaining) return;
+      phase('正在准备地图预览…','正在準備地圖預覽…','Preparing map previews…');
+      // 可选图片在弱网下继续后台下载，不能让一张慢图阻止开局。
+      imageTimer = setTimeout(() => {
+        total -= remaining;
+        remaining = 0;
+        loaded(0);
+      }, 1600);
+    }, {once:true});
+    window.addEventListener('metro-failed', () => fail(''), {once:true});
+    guard();
+    function imageDone() {
+      if (remaining && !stopped) { remaining--; loaded(); }
+    }
+    function warmImage(url, low) {
+      const image = new Image();
+      if (low) image.fetchPriority = 'low';
+      image.onload = image.onerror = imageDone;
+      image.src = url;
+    }
+    function fresh(url) { return url + (url.includes('?') ? '&' : '?') + 'retry=' + Date.now().toString(36); }
+    function style(url, second) {
+      const sheet = document.createElement('link');
+      sheet.rel = 'stylesheet'; sheet.href = url;
+      sheet.onerror = () => {
+        sheet.remove();
+        if (second) fail(url); else style(fresh(url), true);
+      };
+      sheet.onload = () => { loaded(); styled = true; start(); };
+      document.head.appendChild(sheet);
+    }
+    // 先并发下载，再按依赖顺序执行。网络错误只重试缺失的文件，避免后续模块在依赖缺失时运行。
+    const urls = files.map(node => node.getAttribute('src'));
+    const main = urls.pop();
+    let styled = false, next = 0;
+    function start() {
+      if (!stopped && styled && next === urls.length) {
+        phase('正在读取本机存档…','正在讀取本機存檔…','Reading local saves…');
+        load(main, true);
+      }
+    }
+    function load(url, last, second) {
+      if (stopped) return;
+      const script = document.createElement('script');
+      script.async = false;
+      script.src = url;
+      script.onerror = () => {
+        script.remove();
+        if (second) fail(url); else load(fresh(url), last, true);
+      };
+      script.onload = () => {
+        if (stopped) return;
+        loaded();
+        if (last) {
+          if (!ready) phase('正在准备主菜单…','正在準備主選單…','Preparing the main menu…');
+          return;
+        }
+        const name = url.split('?')[0];
+        if (name === 'js/geo-index.js') {
+          phase('正在加载城市资料和预览…','正在載入城市資料和預覽…','Loading cities and previews…');
+          for (const pair of Object.values(CM.MAP_PREVIEWS)) warmImage(pair[theme], true);
+        } else if (name === 'js/maps.js') {
+          phase('正在加载模拟和渲染引擎…','正在載入模擬和繪圖引擎…','Loading simulation and graphics…');
+        } else if (name === 'js/ui.js') {
+          phase('正在加载游戏界面…','正在載入遊戲介面…','Loading interface…');
+        }
+        if (++next === urls.length) start(); else load(urls[next], false);
+      };
+      document.head.appendChild(script);
+    }
+    style(source.querySelector('link').getAttribute('href'), false);
+    for (const url of [...urls, main]) {
+      const link = document.createElement('link');
+      link.rel = 'preload'; link.as = 'script'; link.href = url;
+      document.head.appendChild(link);
+    }
+    for (const url of images) warmImage(url, false);
+    load(urls[0], false);
+  })();
+  </script>
 </body>
 </html>
