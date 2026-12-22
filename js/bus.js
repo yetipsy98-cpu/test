@@ -105,8 +105,8 @@
     return { riders: riders, rev: rev, ops: ops, net: rev - ops, routes: routes };
   };
   Bus.draw = function (ctx, R, g) {
-    const routes = g && g.busRoutes;
-    if (!routes || !routes.length || R.layerFade > 0.35) return;
+    const routes = g && g.busRoutes || [], planned = g && g.draft ? (g.draft.busRoutes || []).slice(g.draft.busBaseCount || 0) : [];
+    if ((!routes.length && !planned.length) || R.layerFade > 0.35) return;
     for (const route of routes) {
       const pts = route.pts; if (!pts || pts.length < 2) continue;
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = route.color || '#e67e22'; ctx.globalAlpha = 0.9; ctx.lineWidth = Math.max(2, Math.min(5, R.z * 0.18));
@@ -122,6 +122,20 @@
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, 5.2, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = route.color || '#e67e22'; ctx.beginPath(); ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2); ctx.fill();
       }
+      ctx.restore();
+    }
+    // 建设草案中的公交路线只显示规划线和站点，确认建设后才变成运营线路并显示车辆。
+    for (const route of planned) {
+      const pts = route.pts; if (!pts || pts.length < 2) continue;
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = Math.max(5, Math.min(9, R.z * 0.28));
+      let q = R.P(pts[0][0], pts[0][1], 0); ctx.beginPath(); ctx.moveTo(q.x, q.y);
+      for (let i = 1; i < pts.length; i++) { q = R.P(pts[i][0], pts[i][1], 0); ctx.lineTo(q.x, q.y); } ctx.stroke();
+      ctx.strokeStyle = '#e67e22'; ctx.lineWidth = Math.max(3, Math.min(6, R.z * 0.19)); ctx.setLineDash([9, 6]); ctx.lineDashOffset = -R.time * 15;
+      q = R.P(pts[0][0], pts[0][1], 0); ctx.beginPath(); ctx.moveTo(q.x, q.y);
+      for (let i = 1; i < pts.length; i++) { q = R.P(pts[i][0], pts[i][1], 0); ctx.lineTo(q.x, q.y); } ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#d96c1f'; ctx.lineWidth = 2;
+      for (const stop of route.stops || []) { q = R.P(stop[0], stop[1], 0); ctx.beginPath(); ctx.arc(q.x, q.y, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       ctx.restore();
     }
   };
