@@ -9,10 +9,10 @@
     const preset = { small: 0.5, medium: 0.75, large: 1 }, key = Object.hasOwn(preset, size) ? size : 'medium', k = preset[key];
     const z = Math.max(1, CFG.ZONE | 0); CFG.W = Math.max(z * 16, Math.floor(base.W * k / z) * z); CFG.H = Math.max(z * 16, Math.floor(base.H * k / z) * z);
     for (const f of CM.DATA.facilities || []) if (String(f.id || '').startsWith('sandbox_gate_')) {
-      if (f.id.endsWith('_n')) f.at = [CFG.W / 2, 1];
-      else if (f.id.endsWith('_s')) f.at = [CFG.W / 2, CFG.H - 1];
-      else if (f.id.endsWith('_e')) f.at = [CFG.W - 1, CFG.H / 2];
-      else if (f.id.endsWith('_w')) f.at = [1, CFG.H / 2];
+      if (f.id.endsWith('_n')) f.at = [CFG.W / 2, 8];
+      else if (f.id.endsWith('_s')) f.at = [CFG.W / 2, CFG.H - 8];
+      else if (f.id.endsWith('_e')) f.at = [CFG.W - 8, CFG.H / 2];
+      else if (f.id.endsWith('_w')) f.at = [8, CFG.H / 2];
     }
     if (CM.curMap && CM.curMap().id === 'sandbox') CM.curMap().cam = { cx: CFG.W / 2, cy: CFG.H / 2, zoom: key === 'small' ? 20 : key === 'medium' ? 17 : 14 };
     return key;
