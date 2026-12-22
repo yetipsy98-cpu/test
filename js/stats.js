@@ -352,7 +352,7 @@
       });
       dev.sort(function (a, b) { return b.month - a.month; });
       const L12 = E.ledger.slice(-12), sum = function (k) { return L12.reduce(function (a, r) { return a + (r[k] || 0); }, 0); };
-      const com = sum('commerce') - sum('todCost'), fare = sum('fare') + sum('busFare'), ops = sum('ops') + sum('busOps'), monthly = dev.reduce(function (a, o) { return a + o.month; }, 0);
+      const com = sum('commerce') - sum('todCost'), fare = sum('fare') + sum('busFare') + sum('roadToll'), ops = sum('ops') + sum('busOps'), monthly = dev.reduce(function (a, o) { return a + o.month; }, 0);
       const lvN = [0, 0, 0, 0]; for (const o of dev) lvN[o.lv]++;
       el.appendChild(h('div', { class: 'fs-h' }, CM.icon('bag', 16), h('b', null, '车站商业（TOD）'), h('span', { class: 'tiny muted' }, '高客流车站的广告、商铺与上盖物业收入；在车站详情或地图快捷按钮中开发')));
       const kg = h('div', { class: 'kpi-grid' });
@@ -363,8 +363,8 @@
       el.appendChild(kg);
       const tg = h('div', { class: 'chart-grid' });
       tg.append(
-        lineChart({ title: '轨道、公交票款与车站商业收入', sub: (E.ledger.length > 36 ? '按年' : '按月') + '合计；两者合计越接近运营费用，越不依赖拨款', icon: 'bag', labels: rows, xs: rows.map(function (o) { return o.x; }), tips: rows.map(function (o) { return o.lab; }),
-          series: [{ name: '轨道票款', color: P[0], vals: rows.map(function (o) { return cv(o.r.fare || 0); }) }, { name: '公交票款', color: '#e67e22', vals: rows.map(function (o) { return cv(o.r.busFare || 0); }) }, { name: '车站商业', color: P[4] || P[3], vals: rows.map(function (o) { return cv(o.r.commerce || 0); }) }, { name: '轨道运营费', color: P[1], vals: rows.map(function (o) { return cv(o.r.ops || 0); }) }, { name: '公交运营费', color: '#7c3aed', vals: rows.map(function (o) { return cv(o.r.busOps || 0); }) }],
+        lineChart({ title: '轨道、公交与道路收入及运营成本', sub: (E.ledger.length > 36 ? '按年' : '按月') + '合计；两者合计越接近运营费用，越不依赖拨款', icon: 'bag', labels: rows, xs: rows.map(function (o) { return o.x; }), tips: rows.map(function (o) { return o.lab; }),
+          series: [{ name: '轨道票款', color: P[0], vals: rows.map(function (o) { return cv(o.r.fare || 0); }) }, { name: '公交票款', color: '#e67e22', vals: rows.map(function (o) { return cv(o.r.busFare || 0); }) }, { name: '道路通行费', color: '#0f766e', vals: rows.map(function (o) { return cv(o.r.roadToll || 0); }) }, { name: '车站商业', color: P[4] || P[3], vals: rows.map(function (o) { return cv(o.r.commerce || 0); }) }, { name: '轨道运营费', color: P[1], vals: rows.map(function (o) { return cv(o.r.ops || 0); }) }, { name: '公交运营费', color: '#7c3aed', vals: rows.map(function (o) { return cv(o.r.busOps || 0); }) }],
           fmt: fm, axisFmt: axisYi, empty: '尚无完整月份的记录。' }),
         hbarChart({ title: '商业净收益最高的车站', sub: '每月估算（按周平均客流，扣除运营与维护成本）；换乘站收入 ×' + T.HUB, icon: 'station', fmt: fm, valCol: '每月净收益',
           items: dev.slice(0, 8).map(function (o) { return { name: o.name, v: o.month, color: ['', P[2], P[3], P[4] || P[0]][o.lv], tip: [{ name: '开发等级', v: T.LEVELS[o.lv].name }, { name: '日客流', v: U.fmtPeople(o.flow) + ' 人次' }, { name: '每月净收益', v: fm(o.month) }].concat(o.hub ? [{ name: '换乘站', v: '×' + T.HUB }] : []) }; }),

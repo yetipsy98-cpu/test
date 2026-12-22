@@ -134,6 +134,7 @@
       h('div', { class: 'start-menu' },
         saveNote(),
         btn('play', '开始游戏', function () { self.showMapSelect(null, 'fwd'); }, { primary: true, sub: '选择地图' }),
+        btn('sparkle', '空白建城', function () { self.showMapSelect('sandbox', 'fwd'); }, { sub: '规划用地、道路与公交' }),
         btn('clock', '继续游戏', function () { if (latest) self.loadSlot(latest.slotId); }, { disabled: !latest, sub: latest ? CM.mapDisplayName(latest.map || 'gz') + ' · ' + latest.date[0] + '年' + latest.date[1] + '月' : '暂无存档' }),
         btn('gear', '设置', function () { self.showSettings(); }),
         btn('power', '退出', function () { self.quitGame(); })),
@@ -249,7 +250,7 @@
         const free = mode === 'free', yr = free ? fo.year : y0, r = poster && poster.getBoundingClientRect();
         self.stageBg(CM.mapThumb(sel, theme), r && r.width > 40 ? r : null);   // 地图画面放大成载入背景
         if (mp.tutorial) CM.newGame({ map: sel, mode: 'free', tutorial: true, name: '新手教程 · ' + mp.data.city });
-        else CM.newGame({ map: sel, mode: mode, name: (free ? '自由建造' : '经营挑战') + ' · ' + mp.data.city + ' ' + yr, startYear: free && yr > y0 ? yr : null, unlockAll: free && fo.unlock, noTasks: free && fo.noTasks });
+        else CM.newGame({ map: sel, mode: mode, name: (free ? (mp.kind === 'sandbox' ? '空白建城' : '自由建造') : '经营挑战') + ' · ' + mp.data.city + ' ' + yr, startYear: free && yr > y0 ? yr : null, unlockAll: free && fo.unlock, noTasks: free && (fo.noTasks || mp.kind === 'sandbox'), emptySandbox: mp.kind === 'sandbox' });
       };
       // 自由建造选项置于顶层，避免被选图面板和手机上的滚动容器裁切。
       const freeParts = function () {
@@ -338,6 +339,7 @@
       // 开始方式：经营挑战（主按钮）、自由建造（弹出选项）、继续、读取存档
       const acts = h('div', { class: 'ms2-acts' });
       if (mp.tutorial) acts.appendChild(modeBtn('free', 'play', 'b-teal', '开始教程', '主线 15 步、约 15 分钟：规划、管理与经营（不限资金）', true));
+      else if (mp.kind === 'sandbox') acts.appendChild(modeBtn('free', 'play', 'b-teal', '开始空白建城', '资金不限 · 先铺道路、规划用地，城市会逐步发展', true));
       else {
         const ch = modeBtn('challenge', 'trophy', 'b-gold', '经营挑战', '初始资金 ' + U.fmtMoney(mp.cfg.economy.startFunds, undefined, mp.cfg.money), true);
         ch.dataset.tip = '新游戏 · 拨款随城市经济变化'; acts.appendChild(ch);

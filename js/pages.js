@@ -1844,6 +1844,7 @@
         free || !(c.opsSub > CM.Economy.MONEY_EPS) ? null : row('bank', '其中运营补贴', U.fmtMoney(c.opsSub), 'in'),
         row('ticket', '轨道票款', '+' + U.fmtMoney(c.fare), 'in'),
         c.busFare > 0.05 ? row('car', '公交票款', '+' + U.fmtMoney(c.busFare), 'in') : null,
+        c.roadToll > 0.05 ? row('road', '道路通行费', '+' + U.fmtMoney(c.roadToll), 'in') : null,
         c.crossFee > 0.05 ? row('bridge', '其中跨境附加费', U.fmtMoney(c.crossFee), 'in') : null,
         c.commerce > 0.05 ? row('bag', '车站商业（广告与租金）', '+' + U.fmtMoney(c.commerce), 'in') : null,
         free || !c.ppp ? null : row('briefcase', '政府合同（补助、付费与退还保证金）', '+' + U.fmtMoney(c.ppp), 'in'),
@@ -2111,7 +2112,7 @@
     const box = h('div');
     const group = function (title, rows, cls) { box.appendChild(h('div', { class: 'fl-g ' + (cls || '') }, h('div', { class: 'fl-h' }, title), this.kv(rows))); }.bind(this);
     if (!free) box.appendChild(this.kv([['期初一般资金', M(c.start)], ['期初建设专项资金', M(c.capexStart)]]));
-    group('财政收入', [['政府拨款', '+ ' + M(c.grant)], !free && c.opsSub > CM.Economy.MONEY_EPS ? ['其中运营补贴', M(c.opsSub)] : null, ['轨道票款', '+ ' + M(c.fare)], c.busFare ? ['公交票款', '+ ' + M(c.busFare)] : null, ['车站商业（广告与租金）', '+ ' + M(c.commerce)], c.ppp || g.corp ? ['政府合同（补助、付费与退还保证金）', '+ ' + M(c.ppp)] : null, ['任务奖励', '+ ' + M(c.reward)], c.fleetSale ? ['出售列车（残值）', '+ ' + M(c.fleetSale)] : null], 'in');
+    group('财政收入', [['政府拨款', '+ ' + M(c.grant)], !free && c.opsSub > CM.Economy.MONEY_EPS ? ['其中运营补贴', M(c.opsSub)] : null, ['轨道票款', '+ ' + M(c.fare)], c.busFare ? ['公交票款', '+ ' + M(c.busFare)] : null, c.roadToll ? ['道路通行费', '+ ' + M(c.roadToll)] : null, ['车站商业（广告与租金）', '+ ' + M(c.commerce)], c.ppp || g.corp ? ['政府合同（补助、付费与退还保证金）', '+ ' + M(c.ppp)] : null, ['任务奖励', '+ ' + M(c.reward)], c.fleetSale ? ['出售列车（残值）', '+ ' + M(c.fleetSale)] : null], 'in');
     if (!free) group('融资到账（不计入收入）', [['债券募集 → 建设专项资金', '+ ' + M(c.bond)]], 'fin');
     group('建设支出', [['建设与拆迁', '− ' + M(buildOf(c))], !free ? ['其中由专项资金支付', M(c.capexUse)] : null], 'out');
     group('运营成本', [['列车运行与车站', '− ' + M(c.ops)], c.busOps ? ['公交运营成本', '− ' + M(c.busOps)] : null, c.todCost ? ['车站商业运营与维护', '− ' + M(c.todCost)] : null], 'out');

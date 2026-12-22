@@ -1454,7 +1454,7 @@
     try { el.innerHTML = ''; } finally { this._replacingToolOpts = false; }
     if (T.tool === 'bus') {
       const bd = CM.Bus.daily(g, g.model.dayType);
-      const finish = h('button', { class: 'btn sm primary', onclick: function () {
+      const finish = h('button', { class: 'btn sm primary', disabled: T.busDraft.length < 2 ? true : null, 'data-tip': T.busDraft.length < 2 ? '至少设置两个公交站后才能完成' : '按道路最短路径连接为公交环线', onclick: function () {
         const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval, T.busFare);
         if (result.error) { self.toast(result.error, 'bad'); return; }
         T.busDraft = []; self.renderToolOpts(); self.toast(result.route.name + ' 已接入道路运行', 'good');
@@ -1464,7 +1464,7 @@
         finish, clear, grp('车辆数', segc(T.busBuses, [[2, '2 辆'], [4, '4 辆'], [8, '8 辆'], [12, '12 辆']], function (v) { T.busBuses = v; })),
         grp('发车间隔', segc(T.busInterval, [[5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟'], [20, '20 分钟']], function (v) { T.busInterval = v; })),
         grp('单程票价', segc(T.busFare, [[1, '1 元'], [2, '2 元'], [3, '3 元'], [4, '4 元']], function (v) { T.busFare = v; })),
-        T.busDraft.length ? h('div', { class: 'note' }, '已选公交站：' + T.busDraft.length) : null,
+        T.busDraft.length ? h('div', { class: 'note' }, '已选 ' + T.busDraft.length + ' 站 · 按道路顺序闭合为环线') : h('div', { class: 'note muted' }, '还没有站点：请在已建道路旁逐个点击至少两个站点。'),
         (g.busRoutes || []).map(function (r) {
           const d = bd.routes.find(x => x.id === r.id), p = d ? Math.round(d.riders) : 0;
           const adjust = function (key, delta, min, max) { r[key] = Math.max(min, Math.min(max, (r[key] || 0) + delta)); g.touch(); self.renderToolOpts(); };
@@ -1481,7 +1481,8 @@
         }));
     } else if (T.tool === 'road') {
       el.append(hint('car', T.roadStart ? '起点已选 · 再点陆地终点，可连续接成道路网。' : '先点陆地起点，再点终点；每段直接接入汽车路网。'),
-        grp('道路等级', segc(T.roadClass, [[1, '支路', '通行能力较低'], [2, '次干道', '城市普通道路'], [3, '主干道', '通行能力较高'], [4, '快速路', '快速道路等级']], function (v) { T.roadClass = v; })));
+        grp('道路等级', segc(T.roadClass, [[1, '支路', '通行能力较低'], [2, '次干道', '城市普通道路'], [3, '主干道', '通行能力较高'], [4, '快速路', '快速道路等级']], function (v) { T.roadClass = v; })),
+        grp('通行费', segc(T.roadToll || 0, [[0, '免费'], [0.5, U.fmtMoney(0.5) + '/公里'], [1, U.fmtMoney(1) + '/公里'], [2, U.fmtMoney(2) + '/公里']], function (v) { T.roadToll = v; })));
     } else if (T.tool === 'zone') {
       const choices = [
         [CM.LU.RURAL, '解除分区', '恢复为待开发用地'],

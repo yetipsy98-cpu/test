@@ -65,7 +65,8 @@
       const mayAdvance = !opts.tutorial && opts.mode === 'free';
       const pre = mayAdvance && opts.startYear && Math.round(opts.startYear) > CFG.START.y;
       lp(0.06, '准备地图');
-      yield* g.city.generateGen(g.seed, g.clock.y);
+      yield* g.city.generateGen(g.seed, g.clock.y, { emptySandbox: !!opts.emptySandbox });
+      g.emptySandbox = !!opts.emptySandbox;
       lp(0.2, '生成城市与道路');
       g.model = new CM.Model(g.city, { deferDemand: true });
       g.model.habitAge = Game.habitAge(g);
@@ -80,13 +81,13 @@
       g.model.setNetwork(g.compiled);
       lp(0.3, '建立交通模型');
       g.econ = new CM.Economy(g.mode, g.clock.y, g.clock.m);
-      if (CM.Guangfo) CM.Guangfo.seed(g.econ);
+      if (CM.Guangfo && !opts.emptySandbox) CM.Guangfo.seed(g.econ);
       g.model.fare = g.econ.fare; g.model.crossFee = g.econ.cross;
       g.tasks = new CM.Tasks();
       g.model.onSolveProgress = function (f) { lp(0.3 + (pre ? 0.08 : 0.62) * f, '计算居民出行'); };
       try { if (sync) g.model.solveNow(4); else yield* g.model.solveGen(4); } finally { g.model.onSolveProgress = null; }
       g.econ.startMonth(g.clock.y, g.clock.m);
-      const e0 = D.events && D.events[0];
+      const e0 = !opts.emptySandbox && D.events && D.events[0];
       if (e0) g.logEvent({ tag: e0.tag || '史实', title: e0.title, desc: e0.desc });
       g.firedEvents = { 0: 1 };
       g.tasks.monthly(g).forEach(function (o) { g.logTask(o); });
@@ -501,6 +502,8 @@
       if (b.rev > 0) this.econ.income('busFare', b.rev / 10000);
       if (b.ops > 0) this.econ.spend('busOps', b.ops / 10000);
     }
+    const toll = this.city && this.city.tollDaily ? this.city.tollDaily(this.model) : 0;
+    if (toll > 0) this.econ.income('roadToll', toll / 10000);
     this.clock.d++;
     this.rev++;
     if (this.clock.d > U.daysInMonth(this.clock.y, this.clock.m)) {
@@ -1364,6 +1367,7 @@
       g.id = m.gameId; g.name = m.name; g.mode = m.mode; g.seed = m.seed; g.createdAt = m.createdAt;
       g.backupFailed = s.__backupFailed || null;
       g.mapId = m.map || 'gz';   // 调用前 CM.useMap 已切换到该地图
+      g.emptySandbox = g.mapId === 'sandbox';
       g.digs = s.digs || null; g.finds = s.finds || null;   // 考古发现（v3.0）：已判定的工点与发现，建需求之前接上
       if (CM.Traits) CM.Traits.Arch.attach(g);
       if (s.tutorial) g.tutorial = s.tutorial;
@@ -1375,7 +1379,7 @@
       if (CM.Folks) CM.Folks.restore(g, s.folks);
       g.congRef = Game.unpackCong(s.congRef);
       g.city = new CM.City();
-      yield* g.city.generateGen(g.seed, CFG.START.y, { deferGraphs: true, deferRoads: true });
+      yield* g.city.generateGen(g.seed, CFG.START.y, { deferGraphs: true, deferRoads: true, emptySandbox: g.emptySandbox });
       yield* g.city.restoreGen(s.city, g.clock.y);
       if (s.pendDemolish) for (const dm of s.pendDemolish) g.city.demolish(dm.c, dm.frac);
       g.plan = s.plan || null;

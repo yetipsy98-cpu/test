@@ -99,6 +99,30 @@
     m.cfg = cfg;
     MAPS[m.id] = m;
   }
+  // 独立空白建城沙盒：复用广州的自然地形与水系，但不预置市区、人口、道路、铁路、地标或公交。
+  // 玩家先铺道路并划分用地，人口与岗位按 sandbox 专用增长曲线逐月进入可达地块。
+  const sandboxGeo = Object.assign({}, MAPS.gz.geo, { roads: [], streets: [], rail: [], places: [], names: [], admin: [], count: {} });
+  const sandboxData = Object.assign({}, MAPS.gz.data, {
+    city: '空白城市', regions: [], defaultRegion: { id: 'sandbox', name: '可规划用地', plan: 'res', open: 2026 },
+    centers: [], landmarks: [], events: [], roads: [], stations: [], journeys: [], history: [], places: [],
+    juris: null, rural: { pop: 1, jobs: 0 }, reclaim: [], walls: [], tasks: [], airport: null, replan: [], initialNetwork: null,
+  });
+  const sandboxGrowth = Object.assign({}, MAPS.gz.cfg.growth, {
+    popCurve: [[2026, 0], [2027, 4000], [2030, 45000], [2040, 260000], [2060, 1100000], [2100, 1800000]],
+    jobsRatio: [[2026, 0.45], [2030, 0.48], [2040, 0.55], [2060, 0.62]],
+  });
+  MAPS.sandbox = Object.assign({}, MAPS.gz, {
+    id: 'sandbox', name: '空白建城', title: '空白城市 · 自由建城', sub: '无预置道路与建筑 · 用地规划后自动发展',
+    tagline: '从第一条路开始规划新城', intro: '保留自然地形与水系，清空既有城市、道路、铁路、地标和人口。亲手铺路、选择收费方式并划分住宅、商业和工业用地；城市会逐月发展。',
+    kind: 'sandbox', mapVersion: 1, modes: ['free'], region: '自由建城', difficulty: 1,
+    tags: ['空白地图', '用地规划', '道路收费', '公交'],
+    facts: [['范围', '自然地形'], ['起始', '2026 年'], ['起始人口', '0'], ['模式', '自由建造']],
+    features: [['road', '从路网开始', '手动建设支路、主干道和快速路，可设置收费'], ['city', '规划后发展', '划分住宅、商业和工业用地，人口与岗位逐步增长'], ['bus', '自己安排公交', '沿已建道路设置站点，调整车辆、班次和票价']],
+    highlights: [[2026, '开始规划新城']],
+    geo: sandboxGeo, data: sandboxData,
+    cfg: Object.assign({}, MAPS.gz.cfg, { START: { y: 2026, m: 1, d: 1 }, growth: sandboxGrowth, macro: null }),
+    cam: { cx: 136, cy: 133, zoom: 16 },
+  });
   // 默认命名、地名搜索和坐标对齐使用同一份清理后的地点。
   const normalizePlaceNames = function (m) {
     const corrections = m.data.stationNameCorrections || {};

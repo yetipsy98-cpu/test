@@ -9,7 +9,7 @@
     this.R = R; this.ui = ui;
     this.tool = 'select';
     this.zoneType = CM.LU.RES;
-    this.roadClass = 2; this.roadStart = null; this.busDraft = []; this.busBuses = 4; this.busInterval = 10; this.busFare = 2;
+    this.roadClass = 2; this.roadToll = 0; this.roadStart = null; this.busDraft = []; this.busBuses = 4; this.busInterval = 10; this.busFare = 2;
     this.buildType = 'underground'; this.stationSize = 'M'; this.platLen = 'M'; this.platForm = null;
     this.stationMode = 'station'; this.linkFrom = null; this.linkWidth = 'std';   // 建站工具：建车站或修换乘通道（v3.7）
     this.lineChoice = 'new';
@@ -942,7 +942,7 @@
         const c = g.city.cellAt(w.x, w.y);
         const L = R.pickRoad(sx, sy, w, touch);
         if (!L && (c < 0 || g.city.street[c] !== 1)) { ui.toast('公交站点要放在现有道路附近；可先修路', 'info'); break; }
-        this.busDraft.push([w.x, w.y]); ui.renderToolOpts(); sfx('soft');
+        this.busDraft.push([w.x, w.y]); ui.renderToolOpts(); sfx('soft'); ui.toast('已设置公交第 ' + this.busDraft.length + ' 站', 'good');
         break;
       }
       case 'road': {
@@ -950,10 +950,10 @@
         const c = g.city.cellAt(w.x, w.y), p = [w.x, w.y];
         if (c < 0 || g.city.landFrac[c] < 0.5 || g.city.lu[c] === CM.LU.WATER) { ui.toast('道路必须建在陆地上', 'info'); break; }
         if (!this.roadStart) { this.roadStart = p; ui.renderToolOpts(); ui.toast('起点已选，再点终点修路', 'info'); break; }
-        const result = g.city.addSandboxRoad(this.roadStart, p, this.roadClass);
+        const result = g.city.addSandboxRoad(this.roadStart, p, this.roadClass, this.roadToll);
         if (!result.ok) { ui.toast(result.reason, 'info'); this.roadStart = null; ui.renderToolOpts(); break; }
-        this.roadStart = p; g.city.updateStreets(); g._graphsDirty = true; g.touch();
-        sfx('place'); ui.renderToolOpts();
+        this.roadStart = p; g.city.updateStreets(); g.city.buildGraphs(); g._graphsDirty = true; g.touch();
+        sfx('place'); ui.renderToolOpts(); ui.toast('道路已建成' + (this.roadToll > 0 ? ' · 收费 ' + this.roadToll + '/公里' : ' · 免费'), 'good');
         break;
       }
       case 'zone': {

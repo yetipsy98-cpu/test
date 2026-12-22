@@ -24,6 +24,16 @@
   CM.City = City;
 
   City.prototype.idx = function (i, j) { return j * this.W + i; };
+  City.prototype.tollDaily = function (model) {
+    const road = model && model.road, n = road && road.arcToll ? road.nA : 0;
+    if (!n || !model.arcVolAt || !model.weights || (model.trafficReady && !model.trafficReady())) return 0;
+    let income = 0;
+    for (let a = 0; a < n; a++) {
+      const fee = road.arcToll[a]; if (!(fee > 0)) continue;
+      for (let h = 6; h < 24; h++) income += model.arcVolAt(a, model.weights(h * 60 + 30)) * fee;
+    }
+    return income;
+  };
   City.prototype.cellAt = function (x, y) {
     const i = Math.floor(x), j = Math.floor(y);
     if (i < 0 || j < 0 || i >= this.W || j >= this.H) return -1;
@@ -145,6 +155,7 @@
     this.eArt = new Uint8Array(nTot);   // 规划道路等级
     this.eName = new Uint16Array(nTot);
     this.eCls = new Uint8Array(nTot);   // 最终等级
+    this.eToll = new Float32Array(nTot); // 玩家收费道路：每车每公里
     this.eBlock = new Uint8Array(nTot); // 跨水
     for (let e = 0; e < nTot; e++) { this.eBlock[e] = this.edgeBlock(e); if ((e & 16383) === 16383) yield; }
     this.buildRoadGroups();
@@ -1657,7 +1668,7 @@
   };
 
   // 沙盒道路：玩家按路网格线建造，直接进入城市汽车图。
-  City.prototype.addSandboxRoad = function (a, b, cls) {
+  City.prototype.addSandboxRoad = function (a, b, cls, tollRate) {
     if (!Array.isArray(a) || !Array.isArray(b) || ![1, 2, 3, 4].includes(cls)) return { ok: false, reason: '道路参数无效' };
     const length = U.dist(a[0], a[1], b[0], b[1]);
     if (length < 0.08) return { ok: false, reason: '道路太短，请拉开起终点' };
@@ -1668,12 +1679,13 @@
     }
     this.sandboxRoads ||= [];
     for (let k = 0; k <= samples; k++) { const t = k / samples, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, c = this.cellAt(x, y); if (c >= 0) this.street[c] = 1; }
-    this.sandboxRoads.push({ a: [a[0], a[1]], b: [b[0], b[1]], cls: cls });
+    this.sandboxRoads.push({ a: [a[0], a[1]], b: [b[0], b[1]], cls: cls, toll: Math.max(0, Number(tollRate) || 0) });
     this.version++; this.roadVersion++;
     return { ok: true };
   };
   City.prototype.applySandboxRoads = function () {
     const W = this.W, H = this.H, VW = this.VW, cls = this.eCls, block = this.eBlock;
+    this.eToll.fill(0);
     for (const r of this.sandboxRoads || []) {
       const a = r.a, b = r.b, n = Math.max(2, Math.ceil(U.dist(a[0], a[1], b[0], b[1]) * 8));
       for (let k = 0; k <= n; k++) {
@@ -1683,7 +1695,9 @@
         const he = this.eOff[0] + hi * W + hx, ve = this.eOff[1] + vy * VW + vi;
         const hd = Math.hypot(x - (hx + 0.5), y - hi), vd = Math.hypot(x - vi, y - (vy + 0.5));
         const e = hd <= vd ? he : ve;
-        if (!block[e] && cls[e] < r.cls) cls[e] = r.cls;
+        const roadCls = Math.max(2, r.cls); // 玩家建的支路也允许汽车和公交通行
+        if (!block[e] && cls[e] < roadCls) cls[e] = roadCls;
+        if (!block[e] && r.toll > this.eToll[e]) this.eToll[e] = r.toll;
       }
     }
   };
@@ -1745,10 +1759,10 @@
       return true;
     }.bind(this);
     const detOf = function (e, c) { return c < 3 ? eDet[e] : 0; };
-    if (same && !prior.det) same = false;
+    if (same && (!prior.det || !prior.toll)) same = false;
     if (same) for (let e = 0; e < nTot; e++) {
       const c = this.eCls[e], active = carOn(e, c);
-      if (prior.cls[e] !== (active ? c : 0) || prior.name[e] !== (active ? this.eName[e] : 0) || prior.block[e] !== (active ? this.eBlock[e] : 0) || prior.det[e] !== (active ? Math.fround(detOf(e, c)) : 0)) { same = false; break; }
+      if (prior.cls[e] !== (active ? c : 0) || prior.name[e] !== (active ? this.eName[e] : 0) || prior.block[e] !== (active ? this.eBlock[e] : 0) || prior.det[e] !== (active ? Math.fround(detOf(e, c)) : 0) || prior.toll[e] !== (active ? Math.fround(this.eToll[e] || 0) : 0)) { same = false; break; }
     }
     if (same) { this.walk = walk; this.roadVersion++; return; }
     const cDeg = new Int32Array(V);
@@ -1815,12 +1829,14 @@
     const self = this;
     function walkChain(s, e0) {
       const verts = [s];
-      let cur = s, e = e0, lenM = 0, bridge = 0, guard = 0;
+      let cur = s, e = e0, lenM = 0, tollCost = 0, bridge = 0, guard = 0;
       for (;;) {
         visited[e] = 1;
         const uv = self.edgeVerts(e);
         const nxt = uv[0] === cur ? uv[1] : uv[0];
-        lenM += U.dist(vx[cur], vy[cur], vx[nxt], vy[nxt]) * CM_ + detOf(e, self.eCls[e]);
+        const edgeM = U.dist(vx[cur], vy[cur], vx[nxt], vy[nxt]) * CM_;
+        lenM += edgeM + detOf(e, self.eCls[e]);
+        tollCost += (self.eToll[e] || 0) * edgeM / 1000;
         if (self.eBlock[e]) bridge = 1;
         verts.push(nxt);
         if (forced[nxt] || guard++ > 5000) break;
@@ -1829,7 +1845,7 @@
         if (ne < 0 || visited[ne]) break;
         cur = nxt; e = ne;
       }
-      links.push({ verts: verts, lenM: lenM, cls: self.eCls[e0], name: self.eName[e0], bridge: bridge });
+      links.push({ verts: verts, lenM: lenM, toll: tollCost, cls: self.eCls[e0], name: self.eName[e0], bridge: bridge });
     }
     for (let v = 0; v < V; v++) {
       if ((v & 1023) === 1023 && performance.now() - sliceAt >= sliceMs) { yield; sliceAt = performance.now(); }
@@ -1844,7 +1860,7 @@
     const nodeOf = function (v) { if (vertNode[v] < 0) { vertNode[v] = nodeVert.length; nodeVert.push(v); } return vertNode[v]; };
     for (const L of links) { L.a = nodeOf(L.verts[0]); L.b = nodeOf(L.verts[L.verts.length - 1]); }
     const nN = nodeVert.length, nA = links.length * 2;
-    const arcFrom = new Int32Array(nA), arcTo = new Int32Array(nA), arcLen = new Float32Array(nA), arcCap = new Float32Array(nA), arcT0 = new Float32Array(nA);
+    const arcFrom = new Int32Array(nA), arcTo = new Int32Array(nA), arcLen = new Float32Array(nA), arcCap = new Float32Array(nA), arcT0 = new Float32Array(nA), arcToll = new Float32Array(nA);
     const outDeg = new Int32Array(nN + 1);
     for (let k = 0; k < links.length; k++) {
       if ((k & 31) === 31 && performance.now() - sliceAt >= sliceMs) { yield; sliceAt = performance.now(); }
@@ -1857,6 +1873,7 @@
       arcLen[2 * k] = arcLen[2 * k + 1] = L.lenM;
       arcCap[2 * k] = arcCap[2 * k + 1] = cap;
       arcT0[2 * k] = arcT0[2 * k + 1] = Math.max(0.05, t0);
+      arcToll[2 * k] = arcToll[2 * k + 1] = L.toll || 0;
       outDeg[L.a]++; outDeg[L.b]++;
       // 几何
       let pts = L.verts.map(function (v) { return [vx[v], vy[v]]; });
@@ -1890,7 +1907,7 @@
       }).filter(function (c) { return c.node >= 0; });
     });
     this.walk = walk;
-    this.car = { nN: nN, nA: nA, nodeVert: nodeVert, vertNode: vertNode, arcFrom: arcFrom, arcTo: arcTo, arcLen: arcLen, arcCap: arcCap, arcT0: arcT0, outStart: outStart, outArc: outArc, links: links, zoneConn: zoneConn };
+    this.car = { nN: nN, nA: nA, nodeVert: nodeVert, vertNode: vertNode, arcFrom: arcFrom, arcTo: arcTo, arcLen: arcLen, arcCap: arcCap, arcT0: arcT0, arcToll: arcToll, outStart: outStart, outArc: outArc, links: links, zoneConn: zoneConn };
 
     // 主干道旁的格（用于新区沿路开发）
     this.nearArt = new Uint8Array(this.N);
@@ -1905,11 +1922,11 @@
         }
       }
     }
-    const inputs = { rules: rules, ways: this.roadWays, vx: Float64Array.from(vx), vy: Float64Array.from(vy), cls: new Uint8Array(nTot), name: new Int32Array(nTot), block: new Uint8Array(nTot), det: new Float32Array(nTot) };
+    const inputs = { rules: rules, ways: this.roadWays, vx: Float64Array.from(vx), vy: Float64Array.from(vy), cls: new Uint8Array(nTot), name: new Int32Array(nTot), block: new Uint8Array(nTot), det: new Float32Array(nTot), toll: new Float32Array(nTot) };
     for (let e = 0; e < nTot; e++) {
       const c = this.eCls[e];
       if (!carOn(e, c)) continue;
-      inputs.cls[e] = c; inputs.name[e] = this.eName[e]; inputs.block[e] = this.eBlock[e]; inputs.det[e] = detOf(e, c);
+      inputs.cls[e] = c; inputs.name[e] = this.eName[e]; inputs.block[e] = this.eBlock[e]; inputs.det[e] = detOf(e, c); inputs.toll[e] = this.eToll[e] || 0;
     }
     this._carInputs = inputs;
     this.roadVersion++;
