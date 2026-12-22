@@ -438,7 +438,7 @@
     // 运营方置顶：本月满意度、最认可与最需改进的方面，以及由满意度推算的投票结果
     const official = function () {
       const sp = isEnglish() ? ' ' : '';
-      const score = Voices.satisfaction(g), sat = score.city, hist = g.history, prev = hist.length > 1 ? hist[hist.length - 2].sat : null, sf = g.econ.satFactors, fs = sf ? sf.factors : [];
+      const score = Voices.satisfaction(g), sat = score.city, hist = g.history, prev = hist.length > 1 ? (hist[hist.length - 2].citySat ?? hist[hist.length - 2].sat) : null, sf = g.econ.satFactors, fs = sf ? sf.factors : [];
       const pos = fs.filter(function (f) { return f.v > 0.3; }).sort(function (a, b) { return b.v - a.v; })[0], neg = fs.filter(function (f) { return f.v < -0.3; }).sort(function (a, b) { return a.v - b.v; })[0];
       // 分句各成一段文字（英文界面按整句翻译）
       const parts = ['你对本月的城市交通服务满意吗？', '本月城市满意度 ' + Math.round(sat) + ' 分' + (prev != null && Math.abs(sat - prev) >= 0.5 ? '，比上月' + (sat > prev ? '上升 ' : '下降 ') + U.fmtNum(Math.abs(sat - prev), 1) + ' 分' : '') + '。'];
