@@ -1710,21 +1710,41 @@
      this.applySandboxRoads();
   };
 
+  City.prototype.validateSandboxRoad = function (a, b, level) {
+    if (!Array.isArray(a) || !Array.isArray(b)) return { ok: false, reason: '道路起终点无效' };
+    const length = U.dist(a[0], a[1], b[0], b[1]);
+    if (length < 0.08) return { ok: false, reason: '道路太短，请拉开起终点' };
+    const bridge = level === 'bridge', samples = Math.max(2, Math.ceil(length * 8));
+    let firstWater = -1, lastWater = -1;
+    for (let k = 0; k <= samples; k++) {
+      const t = k / samples, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, c = this.cellAt(x, y);
+      if (c < 0) return { ok: false, reason: '道路不能超出地图范围' };
+      const wet = this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER;
+      if (wet) { if (firstWater < 0) firstWater = k; lastWater = k; }
+      else if (!bridge && (this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER)) return { ok: false, reason: '地面道路不能经过水域，请改选桥梁' };
+    }
+    if (firstWater >= 0 && !bridge) return { ok: false, reason: '地面道路不能经过水域，请改选桥梁' };
+    if (bridge) {
+      if (firstWater < 0) return { ok: false, reason: '桥梁路段需要实际跨过水域' };
+      const before = length * firstWater / samples, after = length * (samples - lastWater) / samples;
+      if (before < 2.5 || after < 2.5) return { ok: false, reason: '桥梁两端需各预留至少 2.5 格缓坡接岸' };
+      if (this.landFrac[this.cellAt(a[0], a[1])] < 0.5 || this.landFrac[this.cellAt(b[0], b[1])] < 0.5) return { ok: false, reason: '桥梁起点和终点请放在陆地缓坡起点' };
+    }
+    return { ok: true, length: length, firstWater: firstWater, lastWater: lastWater, samples: samples };
+  };
+
   // 沙盒道路：玩家按路网格线建造，直接进入城市汽车图。
   City.prototype.addSandboxRoad = function (a, b, cls, tollRate, level) {
     if (!Array.isArray(a) || !Array.isArray(b) || ![1, 2, 3, 4].includes(cls)) return { ok: false, reason: '道路参数无效' };
-    const length = U.dist(a[0], a[1], b[0], b[1]);
-    if (length < 0.08) return { ok: false, reason: '道路太短，请拉开起终点' };
-    const samples = Math.max(2, Math.ceil(length * 8));
-    for (let k = 0; k <= samples; k++) {
-      const t = k / samples, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, c = this.cellAt(x, y);
-      if (c < 0 || this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER) return { ok: false, reason: '道路必须建在陆地上' };
-    }
+    level = ['surface', 'underground', 'elevated', 'bridge'].includes(level) ? level : 'surface';
+    const valid = this.validateSandboxRoad(a, b, level);
+    if (!valid.ok) return valid;
+    const samples = valid.samples;
     this.sandboxRoads ||= [];
     const cells = new Set();
     for (let k = 0; k <= samples; k++) { const t = k / samples, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, c = this.cellAt(x, y); if (c >= 0) cells.add(c); }
     for (const c of cells) { if (!Object.hasOwn(this.sandboxRoadStreetBase, c)) this.sandboxRoadStreetBase[c] = this.street[c] || 0; this.street[c] = 1; }
-    this.sandboxRoads.push({ a: [a[0], a[1]], b: [b[0], b[1]], cells: Array.from(cells), cls: cls, toll: Math.max(0, Number(tollRate) || 0), level: ['surface', 'underground', 'elevated'].includes(level) ? level : 'surface' });
+    this.sandboxRoads.push({ a: [a[0], a[1]], b: [b[0], b[1]], cells: Array.from(cells), cls: cls, toll: Math.max(0, Number(tollRate) || 0), level: level, bridgeRise: level === 'bridge' ? 0.06 : 0, bridgeRamp: level === 'bridge' ? 2.5 : 0 });
     this.version++; this.roadVersion++;
     return { ok: true };
   };
@@ -1759,7 +1779,10 @@
         const hd = Math.hypot(x - (hx + 0.5), y - hi), vd = Math.hypot(x - vi, y - (vy + 0.5));
         const e = hd <= vd ? he : ve;
         const roadCls = Math.max(2, r.cls); // 玩家建的支路也允许汽车和公交通行
-        if (!block[e] && cls[e] < roadCls) cls[e] = roadCls;
+        const cell = this.cellAt(x, y), bridgeWater = r.level === 'bridge' && cell >= 0 && (this.landFrac[cell] < 0.5 || this.lu[cell] === LU.WATER);
+        if (block[e] && !bridgeWater) continue;
+        if (bridgeWater) block[e] = 0;
+        if (cls[e] < roadCls) cls[e] = roadCls;
         const edgeToll = 0; // 道路本身不收费；收费只由收费站设置
       }
     }
