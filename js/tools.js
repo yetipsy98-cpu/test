@@ -947,8 +947,9 @@
       }
       case 'road': {
         if (!g.econ.isFree()) { ui.toast('道路自由建造目前只在沙盒模式开放', 'info'); break; }
-        const c = g.city.cellAt(w.x, w.y), p = [w.x, w.y];
+        const c = g.city.cellAt(w.x, w.y); let p = [w.x, w.y];
         if (c < 0 || g.city.landFrac[c] < 0.5 || g.city.lu[c] === CM.LU.WATER) { ui.toast('道路必须建在陆地上', 'info'); break; }
+        p = snapRoadPoint(g, p);
         if (!this.roadStart) { this.roadStart = p; ui.renderToolOpts(); ui.toast('起点已选，再点终点修路', 'info'); break; }
         const result = g.stageSandboxRoad(this.roadStart, p, this.roadClass, this.roadToll, this.roadLevel);
         if (result.error) { ui.toast(result.error, 'info'); this.roadStart = null; ui.renderToolOpts(); break; }
@@ -1924,14 +1925,22 @@
     sandboxPlanCache.set(g, { city: city, ver: draft.ver, view: view });
     return view;
   }
-  function nearestNode(city, x, y) {
+  function nearestNode(city, x, y, maxDistance) {
     const road = city.car, pts = city.vx;
-    let best = -1, bd = 2.25;
+    let best = -1, bd = maxDistance == null ? 2.25 : maxDistance;
     for (let n = 0; n < road.nodeVert.length; n++) {
       const v = road.nodeVert[n], d = Math.hypot(city.vx[v] - x, city.vy[v] - y);
       if (d < bd) { bd = d; best = n; }
     }
     return best;
+  }
+  function snapRoadPoint(g, p) {
+    const city = planningCity(g);
+    if (!city || !city.car) return p;
+    const n = nearestNode(city, p[0], p[1], 0.52);
+    if (n < 0) return p;
+    const v = city.car.nodeVert[n];
+    return [city.vx[v], city.vy[v]];
   }
   function pathBetween(city, start, goal) {
     const G = city.car, N = G.nN;
