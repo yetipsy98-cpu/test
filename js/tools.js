@@ -1982,11 +1982,11 @@
     }
     return points;
   }
-  Bus.preview = function (g, stops) {
+  Bus.preview = function (g, stops, closeLoop) {
     if (!g || !g.city || !Array.isArray(stops) || stops.length < 2) return null;
     const city = planningCity(g); if (!city.car) { city.updateStreets(); city.buildGraphs(); } if (!city.car) return null;
     const nodes = stops.map(p => nearestNode(city, p[0], p[1])); if (nodes.some(n => n < 0)) return null;
-    const pts = []; for (let k = 0; k < nodes.length; k++) { const part = pathBetween(city, nodes[k], nodes[(k + 1) % nodes.length]); if (!part) return null; for (const p of part) if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.002) pts.push(p); }
+    const pts = []; for (let k = 0; k < nodes.length; k++) { const part = pathBetween(city, nodes[k], k + 1 < nodes.length ? nodes[k + 1] : (closeLoop === false ? -1 : nodes[0])); if (!part) { if (closeLoop === false && k + 1 === nodes.length) continue; return null; } for (const p of part) if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.002) pts.push(p); }
     return pts.length >= 2 ? pts : null;
   };
   Bus.make = function (g, points, buses, interval, fare, stageOnly, busType, depotType, terminalType, stopFlags) {
@@ -1995,11 +1995,11 @@
     if (!Array.isArray(points) || points.length < 2) return { error: '至少需要两个道路路径点' };
     const stops = points.filter(function (_, i) { return !stopFlags || stopFlags[i] !== false; });
     if (stops.length < 2) return { error: '至少需要两个经停点；转弯点可以只用于指定走向' };
-    const pts = Bus.preview(g, points);
+    const pts = Bus.preview(g, points, false);
     if (!pts) return { error: '站点之间没有连通道路，请先把道路接起来，并确认站点贴近道路' };
     if (pts.length < 2) return { error: '公交路线太短' };
     const plannedRoutes = stageOnly && g.draft ? g.draft.busRoutes : g.busRoutes || [], route = { id: 'bus_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '公交 ' + (plannedRoutes.length + 1) + '号线',
-      stops: stops.map(p => [p[0], p[1]]), waypoints: points.map(p => [p[0], p[1]]), pts: pts, buses: Math.max(1, Math.min(30, buses | 0)), interval: Math.max(2, Math.min(60, interval | 0)), fare: Math.max(0, Number(fare) || CFG.fareDefault.flat), busType: ['mini', 'standard', 'articulated'].includes(busType) ? busType : 'standard', depotType: depotType || 'local', terminalType: terminalType || 'local', depotStop: 0, terminalStop: stops.length - 1, stopFlags: stopFlags ? stopFlags.slice() : undefined };
+      stops: stops.map(p => [p[0], p[1]]), waypoints: points.map(p => [p[0], p[1]]), pts: pts, buses: Math.max(1, Math.min(30, buses | 0)), interval: Math.max(2, Math.min(60, interval | 0)), fare: Math.max(0, Number(fare) || CFG.fareDefault.flat), busType: ['mini', 'standard', 'articulated'].includes(busType) ? busType : 'standard', depotType: depotType || 'local', terminalType: terminalType || 'local', depotStop: 0, terminalStop: stops.length - 1, servicePattern: 'out-and-back', stopFlags: stopFlags ? stopFlags.slice() : undefined };
     if (!stageOnly) { g.busRoutes ||= []; g.busRoutes.push(route); g.touch(); }
     return { route: route };
   };
