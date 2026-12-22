@@ -363,6 +363,7 @@
           !/^[A-Za-z0-9+/]+={0,2}$/.test(a.b) || (a.b.endsWith('==') ? 2 : a.b.endsWith('=') ? 1 : 0) !== pad) throw new Error('城市数据不完整或尺寸不符（' + name + '）');
     };
     for (const key of cityArrays) verify(key);
+    if (payload.city.planDistrict != null) verify('planDistrict');
     if (payload.city.fillNew != null) verify('fillNew');
   }
   async function readSlotText(slotId, retry = true) {
