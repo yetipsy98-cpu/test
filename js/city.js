@@ -35,11 +35,21 @@
     return income;
   };
   City.prototype.addSandboxFacility = function (type, x, y) {
-    if (!this.emptySandbox || !['hosp', 'stadium', 'uni', 'shop', 'park', 'busdepot', 'busterminal'].includes(type)) return { ok: false, reason: '这种设施只能放在空白建城模式' };
+    if (!this.emptySandbox || !['hosp', 'stadium', 'uni', 'shop', 'park', 'busdepot', 'busterminal', 'tollgate'].includes(type)) return { ok: false, reason: '这种设施只能放在空白建城模式' };
     const c = this.cellAt(x, y); if (c < 0 || this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER || this.lu[c] === LU.HILL) return { ok: false, reason: '设施需要放在可建设的陆地上' };
-    const names = { hosp: '医院', stadium: '体育场', uni: '大学', shop: '商业中心', park: '大型公园', busdepot: '公交车场', busterminal: '巴士总站' }, id = 'sandbox_fac_' + Date.now().toString(36) + '_' + (this.planFacVer + 1);
-    this.planFac ||= []; this.planFac.push({ id: id, n: names[type], t: type, at: [x, y], y0: [CM.game?.clock?.y || CFG.START.y, CM.game?.clock?.m || 1], plan: 'player' });
-    this.planFacVer = (this.planFacVer || 0) + 1; this.version++; return { ok: true, name: names[type] };
+    const roadIndex = type === 'tollgate' ? this.pickSandboxRoad(x, y, 0.9) : -1;
+    if (type === 'tollgate' && roadIndex < 0) return { ok: false, reason: '收费站必须放在已规划道路上' };
+    const names = { hosp: '医院', stadium: '体育场', uni: '大学', shop: '商业中心', park: '大型公园', busdepot: '公交车场', busterminal: '巴士总站', tollgate: '道路收费站' }, id = 'sandbox_fac_' + Date.now().toString(36) + '_' + (this.planFacVer + 1);
+    const road = roadIndex >= 0 ? this.sandboxRoads[roadIndex] : null;
+    this.planFac ||= []; this.planFac.push({ id: id, n: names[type], t: type, at: [x, y], y0: [CM.game?.clock?.y || CFG.START.y, CM.game?.clock?.m || 1], plan: 'player', roadId: road ? road.id : null, tollRate: type === 'tollgate' ? 1 : 0 });
+    this.planFacVer = (this.planFacVer || 0) + 1; this.version++; return { ok: true, name: names[type], roadId: road ? road.id : null };
+  };
+  City.prototype.setSandboxToll = function (id, rate) {
+    const f = (this.planFac || []).find(function (x) { return x.id === id && x.t === 'tollgate'; });
+    if (!f) return false;
+    f.tollRate = Math.max(0, Math.min(20, Number(rate) || 0));
+    this.planFacVer = (this.planFacVer || 0) + 1; this.version++; this.roadVersion++;
+    this.updateStreets(); this.buildGraphs(); return true;
   };
   City.prototype.toggleSandboxSignal = function (x, y) {
     if (!this.emptySandbox) return { ok: false, reason: '道路规则只在空白建城模式开放' };
@@ -1735,6 +1745,23 @@
         const edgeToll = (r.toll || 0) * CFG.CELL_M / 1000; // toll is configured per km; charge each graph edge by its actual cell length
         if (!block[e] && edgeToll > this.eToll[e]) this.eToll[e] = edgeToll;
       }
+    }
+    // 只在收费站所在的道路边记录一次固定通行费；无收费站的道路不收费。
+    for (const gate of this.planFac || []) {
+      if (gate.t !== 'tollgate' || !(gate.tollRate > 0)) continue;
+      const road = (this.sandboxRoads || []).find(function (r) { return r.id === gate.roadId; });
+      if (!road) continue;
+      const a = road.a, b = road.b, n = Math.max(2, Math.ceil(U.dist(a[0], a[1], b[0], b[1]) * 8));
+      let bestEdge = -1, bestDist = Infinity;
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+        const hi = U.clamp(Math.round(y), 0, H), hx = U.clamp(Math.floor(x), 0, W - 1), vi = U.clamp(Math.round(x), 0, H), vy = U.clamp(Math.floor(y), 0, H - 1);
+        const he = this.eOff[0] + hi * W + hx, ve = this.eOff[1] + vy * VW + vi;
+        const hd = Math.hypot(x - (hx + 0.5), y - hi), vd = Math.hypot(x - vi, y - (vy + 0.5)), edge = hd <= vd ? he : ve;
+        const d = U.dist(x, y, gate.at[0], gate.at[1]);
+        if (!block[edge] && d < bestDist) { bestDist = d; bestEdge = edge; }
+      }
+      if (bestEdge >= 0) this.eToll[bestEdge] = gate.tollRate;
     }
     this.syncSandboxRoadVisuals();
   };
