@@ -134,7 +134,7 @@
       h('div', { class: 'start-menu' },
         saveNote(),
         btn('play', '开始游戏', function () { self.showMapSelect(null, 'fwd'); }, { primary: true, sub: '选择地图' }),
-        btn('sparkle', '空白建城', function () { self.showMapSelect('sandbox', 'fwd'); }, { sub: '规划用地、道路与公交' }),
+        btn('sparkle', '空白建城', function () { self.showMapSelect('sandbox', 'fwd'); }, { sub: '规划地块、道路、公交与公共设施' }),
         btn('clock', '继续游戏', function () { if (latest) self.loadSlot(latest.slotId); }, { disabled: !latest, sub: latest ? CM.mapDisplayName(latest.map || 'gz') + ' · ' + latest.date[0] + '年' + latest.date[1] + '月' : '暂无存档' }),
         btn('gear', '设置', function () { self.showSettings(); }),
         btn('power', '退出', function () { self.quitGame(); })),
@@ -339,7 +339,7 @@
       // 开始方式：经营挑战（主按钮）、自由建造（弹出选项）、继续、读取存档
       const acts = h('div', { class: 'ms2-acts' });
       if (mp.tutorial) acts.appendChild(modeBtn('free', 'play', 'b-teal', '开始教程', '主线 15 步、约 15 分钟：规划、管理与经营（不限资金）', true));
-      else if (mp.kind === 'sandbox') acts.appendChild(modeBtn('free', 'play', 'b-teal', '开始空白建城', '资金不限 · 先铺道路、规划用地，城市会逐步发展', true));
+      else if (mp.kind === 'sandbox') acts.appendChild(modeBtn('free', 'play', 'b-teal', '开始空白建城', '资金不限 · 先接入城际交通、修路、划用地，城市会逐步发展', true));
       else {
         const ch = modeBtn('challenge', 'trophy', 'b-gold', '经营挑战', '初始资金 ' + U.fmtMoney(mp.cfg.economy.startFunds, undefined, mp.cfg.money), true);
         ch.dataset.tip = '新游戏 · 拨款随城市经济变化'; acts.appendChild(ch);
