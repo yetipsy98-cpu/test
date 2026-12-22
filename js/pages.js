@@ -838,6 +838,24 @@
     if (tp.topo === 'invalid') el.appendChild(h('div', { class: 'callout bad' }, tp.reason));
     if (tab === 'ops') { this.lineOpsTab(el, lid); return { title: line.name, el: el, highlightLine: lid, titleEdit: { value: line.name, max: 14, apply: function (v) { self.setLineLook(lid, { name: v }); } }, badgeClick: function (e) { if (CM.Quick) CM.Quick.popColor(lid, e.currentTarget); }, badgeTip: '改颜色' }; }
     if (tab === 'info') {
+      if (g.net.lines[lid]) {
+        const fareBox = h('div', { class: 'fin-grant', style: { margin: '8px 0 12px' } });
+        const fareInput = h('input', { type: 'number', min: 0, max: 20, step: 0.1, value: Number.isFinite(line.fare) ? line.fare : (g.econ.fare.flat || 0), 'aria-label': line.name + ' 单程票价' });
+        const fareApply = h('button', { class: 'btn sm primary', onclick: function () {
+          const value = Number(fareInput.value);
+          if (!Number.isFinite(value) || value < 0 || value > 20) { self.toast('请输入 0–20 的有效票价', 'bad'); return; }
+          line.fare = Math.round(value * 10) / 10;
+          const active = Object.keys(g.net.lines).map(function (id) { const l = g.net.lines[id], ls = M.lineSegs(g.net, id); let length = 0; for (const sg of ls) length += M.segGeom(g.net, sg, g.city).lenM; return { fare: Number.isFinite(l.fare) ? l.fare : g.econ.fare.flat, length: Math.max(1, length) }; });
+          const totalLength = active.reduce(function (s, x) { return s + x.length; }, 0), average = active.reduce(function (s, x) { return s + x.fare * x.length; }, 0) / Math.max(1, totalLength);
+          g.model.fare = Object.assign({}, g.econ.fare, { mode: 'flat', flat: average, inc: 0, cap: 0 });
+          g.model.wake(2); g.touch(); g.invalidatePrediction('线路票价已修改，建设预测需要重新计算');
+          g.logEvent({ tag: '经营', title: '调整线路票价', desc: line.name + '：' + U.fmtMoney(line.fare) + ' / 次' });
+          self.markUnsaved(); self.toast(line.name + '票价已更新为 ' + U.fmtMoney(line.fare) + ' / 次', 'good'); self.renderPage(false);
+        } }, '应用本线票价');
+        fareBox.append(h('div', { class: 'row wrap', style: { gap: '8px' } }, CM.icon('ticket', 16), h('b', { class: 'grow' }, '本线路单程票价'), fareInput, fareApply),
+          h('div', { class: 'tiny muted', style: { marginTop: '6px' } }, '每条线路单独设置；乘客换乘时按所乘线路分别计费。'));
+        el.appendChild(fareBox);
+      }
       // 运营
       const mnet = g.model.net;
       const routes = mnet ? mnet.C.routes.map(function (r, i) { return [r, i]; }).filter(function (a) { return a[0].lineId === lid; }) : [];
