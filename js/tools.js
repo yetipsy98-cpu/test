@@ -9,7 +9,7 @@
     this.R = R; this.ui = ui;
     this.tool = 'select';
     this.zoneType = CM.LU.RES;
-    this.roadClass = 2; this.roadToll = 0; this.roadStart = null; this.busDraft = []; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2;
+    this.roadClass = 2; this.roadToll = 0; this.roadStart = null; this.facilityType = 'hosp'; this.busDraft = []; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2;
     this.buildType = 'underground'; this.stationSize = 'M'; this.platLen = 'M'; this.platForm = null;
     this.stationMode = 'station'; this.linkFrom = null; this.linkWidth = 'std';   // 建站工具：建车站或修换乘通道（v3.7）
     this.lineChoice = 'new';
@@ -956,6 +956,18 @@
         sfx('place'); ui.renderToolOpts(); ui.toast('道路已建成' + (this.roadToll > 0 ? ' · 收费 ' + this.roadToll + '/公里' : ' · 免费'), 'good');
         break;
       }
+      case 'signal': {
+        if (!g.emptySandbox) { ui.toast('道路规则目前在空白建城中开放', 'info'); break; }
+        const c = g.city.cellAt(w.x, w.y), L = R.pickRoad(sx, sy, w, touch);
+        if (!L && (c < 0 || g.city.street[c] !== 1)) { ui.toast('信号灯需要放在道路交叉口附近', 'info'); break; }
+        const result = g.city.toggleSandboxSignal(w.x, w.y); if (!result.ok) { ui.toast(result.reason, 'bad'); break; }
+        g.city.updateStreets(); g.city.buildGraphs(); g.touch(); sfx('place'); ui.renderToolOpts(); ui.toast(result.enabled ? '交通信号灯已启用：路口通行时间会计入红灯等待' : '交通信号灯已移除', 'good'); break;
+      }
+      case 'facility': {
+        const result = g.city.addSandboxFacility(this.facilityType, w.x, w.y);
+        if (!result.ok) { ui.toast(result.reason, 'info'); break; }
+        g.model.buildZones(); g.model.buildDemand(); g.touch(); sfx('place'); ui.renderToolOpts(); ui.toast(result.name + '已放置：出行需求将在下次交通结算纳入', 'good'); break;
+      }
       case 'zone': {
         const c = g.city.cellAt(w.x, w.y);
         const result = g.city.zoneCell(c, this.zoneType);
@@ -1616,6 +1628,8 @@
       this.snapPt = sp || null; if (sp) { cur.x = sp.x; cur.y = sp.y; }
     }
     if (this.snapPt && CM.Grid && CM.Grid.snapOn() && (this.drag || this.tool === 'station' || this.tool === 'line')) CM.Grid.drawSnapMark(ctx, R, this.snapPt);
+    // 玩家交通信号灯在所有地图图层中保持可见。
+    if (g.city.sandboxSignals && g.city.sandboxSignals.length) for (const p0 of g.city.sandboxSignals) { const p = R.P(p0[0], p0[1], 0); ctx.save(); ctx.fillStyle = '#e11d48'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     // 绘线预览
     if (this.platDrag) {
       this.drawPlatDrag(ctx, R, net);
