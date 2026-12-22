@@ -11,7 +11,7 @@
   //   v2.5：车站商业（TOD）运营成本 todCost · 政府合同收入 ppp（建设补助、可用性付费、客流保底、退还保证金）· 合同支出 pppOut（保证金、地价、超额分成、违约金）
   function blankMonth(y, m, funds, capex) {
     return { y: y, m: m, start: funds, grant: 0, fare: 0, construction: 0, demolition: 0, upgrade: 0, relocation: 0, ops: 0, reward: 0,
-      bond: 0, interest: 0, principal: 0, penalty: 0, capexUse: 0, capexStart: capex || 0, days: 0, wdDays: 0, weDays: 0, end: funds, commerce: 0, todCost: 0, ppp: 0, pppOut: 0, fleetSale: 0 };
+      busFare: 0, busOps: 0, bond: 0, interest: 0, principal: 0, penalty: 0, capexUse: 0, capexStart: capex || 0, days: 0, wdDays: 0, weDays: 0, end: funds, commerce: 0, todCost: 0, ppp: 0, pppOut: 0, fleetSale: 0 };
   }
   const BUILD_KINDS = ['construction', 'demolition', 'upgrade', 'relocation'];
   const MONEY_EPS = 1e-7;   // 内部单位是万元；只忽略浮点误差，不能把不足 0.5 万的真实债务清零
@@ -47,9 +47,9 @@
   CM.Economy = Economy;
   // 财政收入不含借款。运营补贴和跨境附加费已分别计入拨款与票款。
   Economy.incomeOf = function (row) {
-    return (row.grant || 0) + (row.fare || 0) + (row.reward || 0) + (row.commerce || 0) + (row.ppp || 0) + (row.fleetSale || 0);
+    return (row.grant || 0) + (row.fare || 0) + (row.busFare || 0) + (row.reward || 0) + (row.commerce || 0) + (row.ppp || 0) + (row.fleetSale || 0);
   };
-  Economy.opsOf = function (row) { return (row.ops || 0) + (row.todCost || 0); };
+  Economy.opsOf = function (row) { return (row.ops || 0) + (row.todCost || 0) + (row.busOps || 0); };
 
   Economy.prototype.isFree = function () { return this.mode === 'free'; };
   Economy.prototype.spend = function (kind, amount, account) {
@@ -269,7 +269,9 @@
     // 票款与运营费用逐日结算，在流水中按月汇总为两条
     if (!this.isFree()) {
       const c = this.cur, when = { y: c.y, m: c.m, d: U.daysInMonth(c.y, c.m) };
-      if (c.fare > 0.5) this.log('fare', c.fare, 'gen', '本月票款（' + c.days + ' 天' + (c.wdDays || c.weDays ? '：' + (c.wdDays || 0) + ' 个工作日、' + (c.weDays || 0) + ' 个周末日' : '') + '）', when);
+      if (c.fare > 0.5) this.log('fare', c.fare, 'gen', '本月轨道票款（' + c.days + ' 天' + (c.wdDays || c.weDays ? '：' + (c.wdDays || 0) + ' 个工作日、' + (c.weDays || 0) + ' 个周末日' : '') + '）', when);
+      if (c.busFare > 0.5) this.log('fare', c.busFare, 'gen', '本月公交票款', when);
+      if (c.busOps > 0.5) this.log('ops', -c.busOps, 'gen', '本月公交运营成本', when);
       if (c.commerce > 0.5) this.log('commerce', c.commerce, 'gen', '本月车站商业收入（广告与租金）', when);
       if (c.todCost > 0.5) this.log('ops', -c.todCost, 'gen', '本月车站商业运营与维护成本', when);
       if (c.ops > 0.5) this.log('ops', -c.ops, 'gen', '本月运营成本（' + c.days + ' 天）', when);
@@ -623,6 +625,7 @@
   Economy.restore = function (s, clock) {
     const cur = Economy.recoverMonth(s, clock);
     const e = new Economy(s.mode, cur.y, cur.m);
+    cur.busFare = cur.busFare || 0; cur.busOps = cur.busOps || 0;
     Object.assign(e, { funds: s.funds, fare: Economy.normFare(s.fare), cross: {}, cur, ledger: s.ledger || [], sat: s.sat, mods: s.mods || [], negMonths: s.negMonths || 0, lowSatMonths: s.lowSatMonths || 0, failed: s.failed || null, satFactors: s.satFactors || null, lastDay: s.lastDay || null,
       capex: s.capex || 0, bonds: s.bonds || [], bondIssued: s.bondIssued || {}, overdue: s.overdue || 0, overdueParts: s.overdueParts || null, overdueMonths: s.overdueMonths || 0, flow: s.flow || [], bondSeq: s.bondSeq || 1, built: s.built || 0 });
     for (const id of Object.keys(s.cross || {})) if (Number.isFinite(s.cross[id]) && s.cross[id] >= 0) e.cross[id] = s.cross[id];

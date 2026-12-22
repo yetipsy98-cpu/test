@@ -496,6 +496,11 @@
     this.econ.day(this.model.dailyFor(dt), this.compiled, this.clock.y, dt, CM.CityLink.dayIncome(this, dt), this.econ.cityAccounts ? CM.Guangfo.trafficWeights(this, dt) : null);
     // 车站商业开发（TOD，v2.3）：广告与商铺租金，按当天客流逐日计入非票务收入；v2.5 起逐日扣除开发后的运营与维护成本
     if (CM.TOD) { const v = CM.TOD.daily(this, dt); if (v.rev > 0) this.econ.income('commerce', v.rev, v.revBy); if (v.cost > 0) this.econ.spend('todCost', v.cost, v.costBy); }
+    if (CM.Bus && this.busRoutes && this.busRoutes.length) {
+      const b = CM.Bus.daily(this, dt);
+      if (b.rev > 0) this.econ.income('busFare', b.rev / 10000);
+      if (b.ops > 0) this.econ.spend('busOps', b.ops / 10000);
+    }
     this.clock.d++;
     this.rev++;
     if (this.clock.d > U.daysInMonth(this.clock.y, this.clock.m)) {

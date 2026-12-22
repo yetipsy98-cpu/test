@@ -1415,7 +1415,7 @@
     const colorLine = T.chain && net.lines[T.lineChoice];
     const lineColor = colorLine ? colorLine.color : T.nextLineColor(true);
     const nMulti = this.multi ? this.multi.stations.size + this.multi.segs.size : 0;
-    const key = [T.tool, T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.roadClass, T.roadStart ? T.roadStart.join(',') : '', T.busDraft.length, T.busBuses, T.busInterval].join('|');
+    const key = [T.tool, T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.roadClass, T.roadStart ? T.roadStart.join(',') : '', T.busDraft.length, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
     if (key === this._toKey && !el.classList.contains('hidden')) return;
     const sameStep = el.dataset.tool === T.tool && el.dataset.chain === String(T.chain || '');
     const scrollTop = sameStep && !el.classList.contains('hidden') ? el.scrollTop : 0;
@@ -1453,8 +1453,9 @@
     this._replacingToolOpts = true;
     try { el.innerHTML = ''; } finally { this._replacingToolOpts = false; }
     if (T.tool === 'bus') {
+      const bd = CM.Bus.daily(g, g.model.dayType);
       const finish = h('button', { class: 'btn sm primary', onclick: function () {
-        const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval);
+        const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval, T.busFare);
         if (result.error) { self.toast(result.error, 'bad'); return; }
         T.busDraft = []; self.renderToolOpts(); self.toast(result.route.name + ' 已接入道路运行', 'good');
       } }, '完成公交线');
@@ -1462,9 +1463,22 @@
       el.append(hint('car', '依次点击道路附近设置公交站；完成后按最短道路路径连接成环线。', '依次点道路设站，完成后生成公交环线'),
         finish, clear, grp('车辆数', segc(T.busBuses, [[2, '2 辆'], [4, '4 辆'], [8, '8 辆'], [12, '12 辆']], function (v) { T.busBuses = v; })),
         grp('发车间隔', segc(T.busInterval, [[5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟'], [20, '20 分钟']], function (v) { T.busInterval = v; })),
+        grp('单程票价', segc(T.busFare, [[1, '1 元'], [2, '2 元'], [3, '3 元'], [4, '4 元']], function (v) { T.busFare = v; })),
         T.busDraft.length ? h('div', { class: 'note' }, '已选公交站：' + T.busDraft.length) : null,
-        (g.busRoutes || []).map(function (r) { return h('div', { class: 'note' }, r.name + ' · ' + r.buses + ' 辆 · ' + r.interval + ' 分钟',
-          h('button', { class: 'btn sm ghost', onclick: function () { g.busRoutes = g.busRoutes.filter(x => x.id !== r.id); g.touch(); self.renderToolOpts(); } }, '删除')); }));
+        (g.busRoutes || []).map(function (r) {
+          const d = bd.routes.find(x => x.id === r.id), p = d ? Math.round(d.riders) : 0;
+          const adjust = function (key, delta, min, max) { r[key] = Math.max(min, Math.min(max, (r[key] || 0) + delta)); g.touch(); self.renderToolOpts(); };
+          return h('div', { class: 'note' }, r.name + ' · ' + r.buses + ' 辆 · 间隔 ' + r.interval + ' 分钟 · 票价 ' + U.fmtMoney(r.fare || 0) +
+            ' · 日客流约 ' + U.fmtPeople(p) + ' · 日收入 ' + U.fmtMoney(d ? d.income : 0) + ' · 日成本 ' + U.fmtMoney(d ? d.cost : 0),
+            h('div', { class: 'seg-ctl sm' },
+              h('button', { class: 'btn sm ghost', onclick: function () { adjust('buses', -1, 1, 30); } }, '−车'),
+              h('button', { class: 'btn sm ghost', onclick: function () { adjust('buses', 1, 1, 30); } }, '+车'),
+              h('button', { class: 'btn sm ghost', onclick: function () { adjust('interval', 5, 2, 60); } }, '减班'),
+              h('button', { class: 'btn sm ghost', onclick: function () { adjust('interval', -5, 2, 60); } }, '加班'),
+              h('button', { class: 'btn sm ghost', onclick: function () { adjust('fare', -1, 0, 10); } }, '票价−'),
+              h('button', { class: 'btn sm ghost', onclick: function () { adjust('fare', 1, 0, 10); } }, '票价+'),
+              h('button', { class: 'btn sm ghost', onclick: function () { g.busRoutes = g.busRoutes.filter(x => x.id !== r.id); g.touch(); self.renderToolOpts(); } }, '删除')));
+        }));
     } else if (T.tool === 'road') {
       el.append(hint('car', T.roadStart ? '起点已选 · 再点陆地终点，可连续接成道路网。' : '先点陆地起点，再点终点；每段直接接入汽车路网。'),
         grp('道路等级', segc(T.roadClass, [[1, '支路', '通行能力较低'], [2, '次干道', '城市普通道路'], [3, '主干道', '通行能力较高'], [4, '快速路', '快速道路等级']], function (v) { T.roadClass = v; })));

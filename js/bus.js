@@ -43,7 +43,7 @@
     }
     return points;
   }
-  Bus.make = function (g, stops, buses, interval) {
+  Bus.make = function (g, stops, buses, interval, fare) {
     const city = g.city;
     if (!g.econ.isFree()) return { error: '公交自由建造目前只在沙盒模式开放' };
     if (stops.length < 2) return { error: '至少需要两个站点，并确保站点接入道路' };
@@ -58,10 +58,50 @@
       for (const p of part) if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.002) pts.push(p);
     }
     if (pts.length < 2) return { error: '公交路线太短' };
-    const route = { id: 'bus_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '公交 ' + ((g.busRoutes || []).length + 1) + 号线,
-      stops: stops.map(p => [p[0], p[1]]), pts: pts, buses: Math.max(1, Math.min(30, buses | 0)), interval: Math.max(2, Math.min(60, interval | 0)) };
+    const route = { id: 'bus_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '公交 ' + ((g.busRoutes || []).length + 1) + '号线',
+      stops: stops.map(p => [p[0], p[1]]), pts: pts, buses: Math.max(1, Math.min(30, buses | 0)), interval: Math.max(2, Math.min(60, interval | 0)), fare: Math.max(0, Number(fare) || CFG.fareDefault.flat) };
     g.busRoutes ||= []; g.busRoutes.push(route); g.touch();
     return { route: route };
+  };
+
+  function routeLengthKm(route) {
+    if (Number.isFinite(route.lengthKm)) return route.lengthKm;
+    let m = 0; for (let i = 1; i < route.pts.length; i++) m += Math.hypot(route.pts[i][0] - route.pts[i - 1][0], route.pts[i][1] - route.pts[i - 1][1]) * CM.CFG.CELL_M;
+    return route.lengthKm = m / 1000;
+  }
+  function refreshCatchment(city, route, year) {
+    if (route.catchYear === year && Number.isFinite(route.catchPop)) return;
+    const W = city.W, radius2 = 2.25, stops = route.stops || [];
+    let pop = 0, jobs = 0;
+    for (let c = 0; c < city.N; c++) {
+      const p = city.pop[c] || 0, j = city.jobs[c] || 0; if (!(p + j)) continue;
+      const x = c % W + 0.5, y = (c / W | 0) + 0.5;
+      let d2 = Infinity;
+      for (const s of stops) { const dx = x - s[0], dy = y - s[1], q = dx * dx + dy * dy; if (q < d2) d2 = q; }
+      if (d2 <= radius2) { pop += p; jobs += j; }
+    }
+    route.catchPop = pop; route.catchJobs = jobs; route.catchYear = year;
+  }
+  Bus.daily = function (g, dt) {
+    const city = g.city, daily = g.model && g.model.dailyFor(dt), serviceHours = CM.CFG.serviceHours || 18;
+    let riders = 0, rev = 0, ops = 0;
+    const routes = [];
+    for (const r of g.busRoutes || []) {
+      if (!r.pts || r.pts.length < 2) continue;
+      refreshCatchment(city, r, g.clock.y);
+      const lengthKm = routeLengthKm(r), buses = Math.max(1, r.buses | 0), desired = Math.max(2, r.interval | 0);
+      const cycleMin = Math.max(1, lengthKm * 6), headway = Math.max(desired, cycleMin / buses);
+      const departures = 2 * serviceHours * 60 / headway, capacity = departures * 55;
+      const metroShare = daily && Number.isFinite(daily.metroShare) ? daily.metroShare : 0;
+      const weekend = dt === 'we' ? 0.62 : 1;
+      const demand = (r.catchPop * 0.075 + r.catchJobs * 0.045) * weekend * (1 - 0.32 * metroShare);
+      const pax = Math.min(capacity, demand), fare = Number(r.fare) || CM.CFG.fareDefault.flat;
+      const km = departures * lengthKm, perKm = (CM.CFG.ops.carKmCost || 0.0009) * 20000;
+      const income = pax * fare, cost = km * perKm;
+      riders += pax; rev += income; ops += cost;
+      routes.push({ id: r.id, riders: pax, capacity: capacity, income: income, cost: cost, net: income - cost, lengthKm: lengthKm, headway: headway, busKm: km });
+    }
+    return { riders: riders, rev: rev, ops: ops, net: rev - ops, routes: routes };
   };
   Bus.draw = function (ctx, R, g) {
     const routes = g && g.busRoutes;
@@ -84,4 +124,4 @@
       ctx.restore();
     }
   };
-})(CityMetro);
+})(window.CM);
