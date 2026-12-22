@@ -1721,14 +1721,14 @@
       if (c < 0) return { ok: false, reason: '道路不能超出地图范围' };
       const wet = this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER;
       if (wet) { if (firstWater < 0) firstWater = k; lastWater = k; }
-      else if (!bridge && (this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER)) return { ok: false, reason: '地面道路不能经过水域，请改选桥梁' };
     }
     if (firstWater >= 0 && !bridge) return { ok: false, reason: '地面道路不能经过水域，请改选桥梁' };
     if (bridge) {
       if (firstWater < 0) return { ok: false, reason: '桥梁路段需要实际跨过水域' };
       const before = length * firstWater / samples, after = length * (samples - lastWater) / samples;
       if (before < 2.5 || after < 2.5) return { ok: false, reason: '桥梁两端需各预留至少 2.5 格缓坡接岸' };
-      if (this.landFrac[this.cellAt(a[0], a[1])] < 0.5 || this.landFrac[this.cellAt(b[0], b[1])] < 0.5) return { ok: false, reason: '桥梁起点和终点请放在陆地缓坡起点' };
+      const ca = this.cellAt(a[0], a[1]), cb = this.cellAt(b[0], b[1]);
+      if (this.landFrac[ca] < 0.5 || this.landFrac[cb] < 0.5 || this.lu[ca] === LU.WATER || this.lu[cb] === LU.WATER) return { ok: false, reason: '桥梁起点和终点请放在陆地缓坡起点' };
     }
     return { ok: true, length: length, firstWater: firstWater, lastWater: lastWater, samples: samples };
   };
