@@ -348,7 +348,7 @@
     };
     let closing = false, list = [];
     const back = h('div', { class: 'vx-back', onclick: function () { close(); } });
-    const app = h('div', { class: 'vx-app', role: 'dialog', 'aria-modal': 'true', 'aria-label': '城市圈 · 乘客之声', tabindex: '-1' });
+    const app = h('div', { class: 'vx-app', role: 'dialog', 'aria-modal': 'true', 'aria-label': '城市圈 · 市民动态', tabindex: '-1' });
     const search = h('input', { type: 'search', class: 'vx-q', placeholder: '搜索动态、地点或 #话题', 'aria-label': '搜索动态', autocomplete: 'off' });
     search.addEventListener('input', function () { st.topic = ''; st.q = search.value.trim(); drawFeed(); });
     const tl = h('main', { class: 'vx-tl' }), head = h('div', { class: 'vx-head' }), feed = h('div', { class: 'vx-feed' }), side = h('aside', { class: 'vx-side' });
