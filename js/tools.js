@@ -8,7 +8,7 @@
   function Tools(R, ui) {
     this.R = R; this.ui = ui;
     this.tool = 'select';
-    this.zoneType = CM.LU.RES;
+    this.zoneType = CM.LU.RES; this.zoneBrush = 1;
     this.roadClass = 2; this.roadToll = 0; this.roadLevel = 'surface'; this.roadStart = null; this.facilityType = 'hosp'; this.busDraft = []; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2; this.busType = 'standard'; this.busDepot = 'local'; this.busTerminal = 'local';
     this.buildType = 'underground'; this.stationSize = 'M'; this.platLen = 'M'; this.platForm = null;
     this.stationMode = 'station'; this.linkFrom = null; this.linkWidth = 'std';   // 建站工具：建车站或修换乘通道（v3.7）
@@ -971,13 +971,12 @@
         g.model.buildZones(); g.model.buildDemand(); g.touch(); sfx('place'); ui.renderToolOpts(); ui.toast(result.name + '已放置：出行需求将在下次交通结算纳入', 'good'); break;
       }
       case 'zone': {
-        const c = g.city.cellAt(w.x, w.y);
-        const result = g.city.zoneCell(c, this.zoneType);
-        if (!result.ok) ui.toast(result.reason, 'info');
-        else {
-          g.touch();
-          if (result.changed) sfx('place');
-        }
+        const c = g.city.cellAt(w.x, w.y), size = Math.max(1, this.zoneBrush | 0), half = Math.floor(size / 2), cx = c >= 0 ? c % g.city.W : -1, cy = c >= 0 ? (c / g.city.W | 0) : -1;
+        if (c < 0) { ui.toast('请在地图范围内规划', 'info'); break; }
+        let changed = 0, rejected = null;
+        for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) { const q = g.city.cellAt(cx + dx + 0.5, cy + dy + 0.5), res = g.city.zoneCell(q, this.zoneType); if (res.ok && res.changed) changed++; else if (!res.ok) rejected ||= res.reason; }
+        if (changed) { g.touch(); sfx('place'); ui.toast('已规划 ' + changed + ' 个地块' + (rejected ? '；部分地块不可规划' : ''), 'good'); }
+        else ui.toast(rejected || '地块规划没有变化', 'info');
         break;
       }
       case 'measure': {
@@ -1668,6 +1667,12 @@
         const q = R.P(d.c.x, d.c.y, hb);
         ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.restore();
       }
+    }
+    if (this.tool === 'zone' && cur) {
+      const city = g.city, size = Math.max(1, this.zoneBrush | 0), half = Math.floor(size / 2), cx = Math.floor(cur.x), cy = Math.floor(cur.y), colors = { 0: '#9bb0c2', 1: '#3985e8', 2: '#df8a32', 3: '#b45cc6', 4: '#18a88c', 5: '#56a66a' }, color = colors[this.zoneType] || '#3985e8';
+      ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.32;
+      for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) { const x = cx + dx, y = cy + dy, cell = city.cellAt(x + 0.5, y + 0.5); if (cell < 0 || city.landFrac[cell] < 0.5 || city.lu[cell] === CM.LU.WATER || city.lu[cell] === CM.LU.HILL) continue; const a = R.P(x, y, 0), b = R.P(x + 1, y, 0), d = R.P(x + 1, y + 1, 0), e = R.P(x, y + 1, 0); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(d.x, d.y); ctx.lineTo(e.x, e.y); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 0.8; ctx.stroke(); ctx.globalAlpha = 0.32; }
+      ctx.restore();
     }
     if (this.tool === 'road' && cur) {
       const p0 = this.roadStart, previewPt = p0 ? snapRoadPoint(g, [cur.x, cur.y]) : [cur.x, cur.y], rh = this.roadLevel === 'elevated' ? 0.12 : this.roadLevel === 'underground' ? -0.04 : 0, q = R.P(previewPt[0], previewPt[1], rh);
