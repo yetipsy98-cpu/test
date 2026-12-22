@@ -3,6 +3,20 @@
 (function (CM) {
   const U = CM.U, CFG = CM.CFG, D = CM.DATA, M = CM.Metro;
   const DAY_END = 1440 - 1e-6;
+  function applySandboxSize(size) {
+    const base = CM.MAPS && CM.MAPS.sandbox && CM.MAPS.sandbox.cfg;
+    if (!base) return 'medium';
+    const preset = { small: 0.5, medium: 0.75, large: 1 }, key = Object.hasOwn(preset, size) ? size : 'medium', k = preset[key];
+    CFG.W = Math.max(64, Math.floor(base.W * k)); CFG.H = Math.max(64, Math.floor(base.H * k));
+    for (const f of CM.DATA.facilities || []) if (String(f.id || '').startsWith('sandbox_gate_')) {
+      if (f.id.endsWith('_n')) f.at = [CFG.W / 2, 1];
+      else if (f.id.endsWith('_s')) f.at = [CFG.W / 2, CFG.H - 1];
+      else if (f.id.endsWith('_e')) f.at = [CFG.W - 1, CFG.H / 2];
+      else if (f.id.endsWith('_w')) f.at = [1, CFG.H / 2];
+    }
+    if (CM.curMap && CM.curMap().id === 'sandbox') CM.curMap().cam = { cx: CFG.W / 2, cy: CFG.H / 2, zoom: key === 'small' ? 20 : key === 'medium' ? 17 : 14 };
+    return key;
+  }
 
   function Game() {
     U.Emitter.call(this);
@@ -52,6 +66,7 @@
     try {
       g.id = U.uid('g');
       g.mapId = CM.mapId || 'gz';   // 当前地图（CM.useMap 已切换好数据）
+      g.emptySandboxSize = opts.emptySandbox ? applySandboxSize(opts.emptySandboxSize) : null;
       g.name = opts.name || ((D.city || '广州') + ' ' + CFG.START.y);
       g.mode = opts.mode;
       g.seed = opts.seed || (CFG.START.y * 10000 + 101);
@@ -1380,7 +1395,7 @@
   Game.prototype.serialize = function () {
     if (this.pending || this.jumping) throw new Error('正在进行月度结算，请稍候再保存');
     return {
-      meta: { gameId: this.id, name: this.name, mode: this.mode, seed: this.seed, createdAt: this.createdAt, gameVersion: CFG.GAME_VERSION, map: this.mapId || 'gz', mapVersion: (CM.MAPS[this.mapId || 'gz'] || {}).mapVersion || 1, scenario: (CM.MAPS[this.mapId || 'gz'] || {}).scenario || '', mapFp: (CM.MAPS[this.mapId || 'gz'] || {}).fp || '' },
+      meta: { gameId: this.id, name: this.name, mode: this.mode, seed: this.seed, createdAt: this.createdAt, sandboxSize: this.emptySandbox ? (this.emptySandboxSize || 'medium') : undefined, gameVersion: CFG.GAME_VERSION, map: this.mapId || 'gz', mapVersion: (CM.MAPS[this.mapId || 'gz'] || {}).mapVersion || 1, scenario: (CM.MAPS[this.mapId || 'gz'] || {}).scenario || '', mapFp: (CM.MAPS[this.mapId || 'gz'] || {}).fp || '' },
       clock: Object.assign({}, this.clock),
       city: this.city.serialize(),
       trafficWarm: this.trafficWarmState(),
@@ -1426,6 +1441,7 @@
       g.backupFailed = s.__backupFailed || null;
       g.mapId = m.map || 'gz';   // 调用前 CM.useMap 已切换到该地图
       g.emptySandbox = g.mapId === 'sandbox';
+      g.emptySandboxSize = g.emptySandbox ? applySandboxSize(m.sandboxSize) : null;
       g.digs = s.digs || null; g.finds = s.finds || null;   // 考古发现（v3.0）：已判定的工点与发现，建需求之前接上
       if (CM.Traits) CM.Traits.Arch.attach(g);
       if (s.tutorial) g.tutorial = s.tutorial;
