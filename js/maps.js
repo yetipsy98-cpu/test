@@ -119,7 +119,7 @@
     facts: [['范围', '自然地形'], ['起始', '2026 年'], ['起始人口', '0'], ['模式', '自由建造']],
     features: [['road', '从路网开始', '手动建设支路、主干道和快速路，可设置收费'], ['city', '规划后发展', '划分住宅、商业和工业用地，人口与岗位逐步增长'], ['bus', '自己安排公交', '沿已建道路设置站点，调整车辆、班次和票价']],
     highlights: [[2026, '开始规划新城']],
-    geo: sandboxGeo, data: sandboxData,
+    geo: sandboxGeo, data: sandboxData, extent: null, zoneChange: null,
     cfg: Object.assign({}, MAPS.gz.cfg, { START: { y: 2026, m: 1, d: 1 }, growth: sandboxGrowth, macro: null }),
     cam: { cx: 136, cy: 133, zoom: 16 },
   });
