@@ -3424,6 +3424,8 @@
     this.dailyNow = this.dayType === 'we' ? dE : dW;
     if (net) {
       const a = this.stationDaily(this.ctxs.wd.per, net), b = this.stationDaily(this.ctxs.we.per, net), W = CFG.trips.weekWeights;
+      const ticketRevenue = function (sd) { let revenue = 0; for (let ri = 0; ri < (net.C.routes || []).length; ri++) { const route = net.C.routes[ri], line = net.C.net.lines[route.lineId], fare = line && Number.isFinite(line.fare) ? line.fare : (this.fare && this.fare.flat || CFG.fareDefault.flat); revenue += (sd.routeBoard[ri] || 0) * fare; } return revenue; }.bind(this);
+      dW.fare = ticketRevenue(a); dE.fare = ticketRevenue(b); this.daily = this.weekAvg(dW, dE, net); this.dailyNow = this.dayType === 'we' ? dE : dW;
       const mix = function (x, y) { const o = new Float32Array(x.length); for (let i = 0; i < x.length; i++) o[i] = x[i] * W.wd + y[i] * W.we; return o; };
       const mx = function (x, y) { const o = new Float32Array(x.length); for (let i = 0; i < x.length; i++) o[i] = Math.max(x[i], y[i]); return o; };
       this.stDailyWk = a; this.stDailyWe = b;
