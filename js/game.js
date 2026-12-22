@@ -742,7 +742,9 @@
     const d = this.model.daily || {}, dw = this.model.dailyWk || {}, de = this.model.dailyWe || {};
     const tot = this.city.totals();
     const last = this.econ.ledger[this.econ.ledger.length - 1];
+    const transportSat = CM.Voices && CM.Voices.satisfaction ? CM.Voices.satisfaction(this) : null;
     this.history.push({
+      citySat: transportSat ? transportSat.city : this.econ.sat, metroSat: transportSat ? transportSat.metro : this.econ.sat, busSat: transportSat ? transportSat.bus : 52, roadSat: transportSat ? transportSat.road : 68,
       y: this.clock.y, m: this.clock.m, pop: tot.pop, jobs: tot.jobs, share: d.metroShare || 0, cong: d.cong || 1, commute: dw.commute || d.commute || 0,
       riders: d.metro || 0, sat: this.econ.sat, funds: this.econ.isFree() ? null : this.econ.funds, coverage: d.coverage || 0,
       debt: this.econ.isFree() ? null : this.econ.debtTotal(), capex: this.econ.isFree() ? null : this.econ.capex,
