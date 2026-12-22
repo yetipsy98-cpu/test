@@ -1119,7 +1119,7 @@
     const r = g.edit(function (net) {
       let lid = self.lineChoice;
       const created = lid === 'new' || !net.lines[lid];
-      if (created) { lid = M.newLine(net); if (self.newLineColor) net.lines[lid].color = self.newLineColor; if (self.newLineSpeed && self.newLineSpeed !== 80) net.lines[lid].speed = self.newLineSpeed; if (self.newLineSys && CFG.systems && CFG.systems[self.newLineSys] && self.newLineSys !== CFG.systems.def && M.sysOpen(self.newLineSys, g.clock.y)) net.lines[lid].sys = self.newLineSys; }
+      if (created) { lid = M.newLine(net, self.linePurpose === 'depot' ? 'Depot 联络线' : undefined); net.lines[lid].depotOnly = self.linePurpose === 'depot'; if (self.newLineColor) net.lines[lid].color = self.newLineColor; if (self.newLineSpeed && self.newLineSpeed !== 80) net.lines[lid].speed = self.newLineSpeed; if (self.newLineSys && CFG.systems && CFG.systems[self.newLineSys] && self.newLineSys !== CFG.systems.def && M.sysOpen(self.newLineSys, g.clock.y)) net.lines[lid].sys = self.newLineSys; }
       let to = st;
       if (!to && seg) { const sp = M.splitSegment(net, seg, w.x, w.y, virt ? { virtual: true } : opts, g.city); to = sp.station; }
       if (!to) to = M.addStation(net, w.x, w.y, virt ? { virtual: true, type: self.buildType } : opts, g.city);
