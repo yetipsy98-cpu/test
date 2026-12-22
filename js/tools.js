@@ -1670,6 +1670,10 @@
     }
     if (this.tool === 'zone' && cur) {
       const city = g.city, size = Math.max(1, this.zoneBrush | 0), half = Math.floor(size / 2), cx = Math.floor(cur.x), cy = Math.floor(cur.y), colors = { 0: '#9bb0c2', 1: '#3985e8', 2: '#df8a32', 3: '#b45cc6', 4: '#18a88c', 5: '#56a66a' }, color = colors[this.zoneType] || '#3985e8';
+      if (this._zoneVer !== city.version) { this._zoneVer = city.version; this._zoneCells = []; for (let k = 0; k < city.N; k++) if (city.plan && city.plan[k] !== city.lu[k]) this._zoneCells.push(k); }
+      ctx.save(); ctx.globalAlpha = 0.2; ctx.fillStyle = '#356fa8'; ctx.strokeStyle = '#356fa8'; ctx.lineWidth = 1;
+      for (const k of this._zoneCells || []) { const x = k % city.W, y = (k / city.W) | 0, a = R.P(x, y, 0), q = R.P(x + 1, y, 0), d = R.P(x + 1, y + 1, 0), e = R.P(x, y + 1, 0); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(q.x, q.y); ctx.lineTo(d.x, d.y); ctx.lineTo(e.x, e.y); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
       ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.32;
       for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) { const x = cx + dx, y = cy + dy, cell = city.cellAt(x + 0.5, y + 0.5); if (cell < 0 || city.landFrac[cell] < 0.5 || city.lu[cell] === CM.LU.WATER || city.lu[cell] === CM.LU.HILL) continue; const a = R.P(x, y, 0), b = R.P(x + 1, y, 0), d = R.P(x + 1, y + 1, 0), e = R.P(x, y + 1, 0); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(d.x, d.y); ctx.lineTo(e.x, e.y); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 0.8; ctx.stroke(); ctx.globalAlpha = 0.32; }
       ctx.restore();
