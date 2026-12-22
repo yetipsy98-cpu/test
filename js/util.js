@@ -235,7 +235,7 @@ window.CM = window.CM || {};
     if (a >= 10000) s = (a / 10000).toFixed(digits === undefined ? (a >= 1e6 ? 0 : 2) : digits) + ' ' + mo.yi;
     else if (a > 0 && a < 1) s = mo.unit ? (a * 10000).toLocaleString('zh-CN', { maximumFractionDigits: a * 10000 >= 100 ? 0 : 2 }) + ' ' + mo.unit : a.toLocaleString('zh-CN', { maximumFractionDigits: 7 }) + ' ' + mo.wan;
     else s = Math.round(a).toLocaleString('zh-CN') + ' ' + mo.wan;
-    return (neg ? '−' : '') + s;
+    return (neg ? '−' : '') + (mo.sym || '') + s;
   };
   // 价格指数：base 为价格基年；rate 为年涨幅，或分段 [[起始年, 涨幅], …]（按年连乘）
   // 国内地图常用的 GCJ-02 经纬度 → OpenStreetMap 使用的 WGS-84（公开的近似公式，误差约数米）。
