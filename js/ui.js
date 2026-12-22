@@ -206,7 +206,7 @@
     });
     this.right.append(h('div', { class: 'p-head' }, this.rBack, this.rBadge, this.rTitle, h('button', { class: 'iconbtn', 'data-tip': '收起', 'data-key': 'Esc', onclick: function () { self.closePanel(); } }, ic('close'))), this.rBody);
     // 底部：建设工具
-    const shortLabels = { select: 'Select', station: 'Stop', line: 'Line', road: 'Road', bus: 'Bus', edit: 'Edit', demolish: 'Erase', zone: 'Zone' };
+    const shortLabels = { select: 'Select', station: 'Stop', line: 'Line', road: 'Road', bus: 'Bus', facility: 'Facility', signal: 'Signal', edit: 'Edit', demolish: 'Erase', zone: 'Zone' };
     const tb = function (id, icon, label, key, onclick, cls) {
       const b = h('button', { class: 'tbtn ' + (cls || ''), 'data-tip': label, 'aria-label': label, 'data-act': key, onclick: function () {
         if (self.compact() && self.tools.tool === id && (id === 'line' || id === 'station')) self.toggleToolOptions();
@@ -221,6 +221,8 @@
       tb('line', 'route', '绘线', 'tool.line', function () { self.tools.setTool('line'); }),
       tb('road', 'car', '修路', 'tool.road', function () { self.tools.setTool('road'); }),
       tb('bus', 'car', '公交', 'tool.bus', function () { self.tools.setTool('bus'); }),
+      tb('facility', 'building', '公共设施', 'tool.facility', function () { self.tools.setTool('facility'); }),
+      tb('signal', 'car', '信号灯', 'tool.signal', function () { self.tools.setTool('signal'); }),
       tb('edit', 'pencil', '修改', 'tool.edit', function () { self.tools.setTool('edit'); }),
       tb('demolish', 'bulldozer', '拆除', 'tool.demolish', function () { self.tools.setTool('demolish'); }, 'danger'),
       tb('zone', 'map', '城市规划', 'tool.zone', function () { self.tools.setTool('zone'); }));
@@ -237,10 +239,10 @@
     // 城市纪事报（v2.3）：史实与经济事件改为右下角的报纸剪报，不再占地图中央；右侧面板打开时向左让开
     this.newsHost = h('div', { id: 'newsHost', class: 'hidden', role: 'log', 'aria-live': 'polite' });
     // 满意度入口（v2.3）：顶栏的满意度指标移到右下角，点击打开「乘客之声」（满意度与乘客反馈）
-    pill('sat', '满意度', 'smile', 'b-green');   // 保留指标对象（指标详情页沿用），不放进顶栏
-    // 地铁芯入口（v2.5）：在满意度左边，打开全部线路与车站的管理 App；角标为持续过载的项目数
-    this.opsDock = h('button', { class: 'sat-dock ops-dock hidden', 'data-tip': '地铁芯：线路、车站与列车管理', 'aria-label': '地铁芯', onclick: function () { self.openOpsApp(); } },
-      h('span', { class: 'sd-face' }, ic('chip', 20)), h('span', { class: 'sd-tx' }, h('small', null, '地铁芯'), h('b', { class: 'sd-v' }, '—')), h('span', { class: 'sd-dot', style: { display: 'none' } }));
+    pill('sat', '城市满意度', 'smile', 'b-green');   // 保留指标对象（指标详情页沿用），不放进顶栏
+    // 交通管理系统入口：集中管理地铁、公交与道路；角标为持续过载的项目数
+    this.opsDock = h('button', { class: 'sat-dock ops-dock hidden', 'data-tip': '交通管理系统：地铁、公交、道路与规则', 'aria-label': '交通管理系统', onclick: function () { self.openOpsApp(); } },
+      h('span', { class: 'sd-face' }, ic('chip', 20)), h('span', { class: 'sd-tx' }, h('small', null, '交通管理系统'), h('b', { class: 'sd-v' }, '—')), h('span', { class: 'sd-dot', style: { display: 'none' } }));
     this.satDock = h('button', { class: 'sat-dock smile hidden', 'data-tip': '乘客满意度与乘客之声', onclick: function () { self.openVoicesApp(); } },
       h('span', { class: 'sd-face' }, ic('smile', 20)), h('span', { class: 'sd-tx' }, h('small', null, '满意度'), h('b', { class: 'sd-v' }, '—')), h('span', { class: 'sd-dot' }));
     this.feed.addEventListener('transitionend', function (e) {
@@ -1415,7 +1417,7 @@
     const colorLine = T.chain && net.lines[T.lineChoice];
     const lineColor = colorLine ? colorLine.color : T.nextLineColor(true);
     const nMulti = this.multi ? this.multi.stations.size + this.multi.segs.size : 0;
-    const key = [T.tool, T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.roadClass, T.roadStart ? T.roadStart.join(',') : '', T.busDraft.length, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
+    const key = [T.tool, T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.roadClass, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busDraft.length, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
     if (key === this._toKey && !el.classList.contains('hidden')) return;
     const sameStep = el.dataset.tool === T.tool && el.dataset.chain === String(T.chain || '');
     const scrollTop = sameStep && !el.classList.contains('hidden') ? el.scrollTop : 0;
@@ -1457,9 +1459,9 @@
       const finish = h('button', { class: 'btn sm primary', disabled: T.busDraft.length < 2 ? true : null, 'data-tip': T.busDraft.length < 2 ? '至少设置两个公交站后才能完成' : '按道路最短路径连接为公交环线', onclick: function () {
         const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval, T.busFare);
         if (result.error) { self.toast(result.error, 'bad'); return; }
-        T.busDraft = []; self.renderToolOpts(); self.toast(result.route.name + ' 已接入道路运行', 'good');
+        T.busDraft = []; T.busPreview = null; self.renderToolOpts(); self.toast(result.route.name + ' 已接入道路运行', 'good');
       } }, '完成公交线');
-      const clear = h('button', { class: 'btn sm ghost', onclick: function () { T.busDraft = []; self.renderToolOpts(); } }, '清空站点');
+      const clear = h('button', { class: 'btn sm ghost', onclick: function () { T.busDraft = []; T.busPreview = null; self.renderToolOpts(); } }, '清空站点');
       el.append(hint('car', '依次点击道路附近设置公交站；完成后按最短道路路径连接成环线。', '依次点道路设站，完成后生成公交环线'),
         finish, clear, grp('车辆数', segc(T.busBuses, [[2, '2 辆'], [4, '4 辆'], [8, '8 辆'], [12, '12 辆']], function (v) { T.busBuses = v; })),
         grp('发车间隔', segc(T.busInterval, [[5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟'], [20, '20 分钟']], function (v) { T.busInterval = v; })),
@@ -1483,6 +1485,12 @@
       el.append(hint('car', T.roadStart ? '起点已选 · 再点陆地终点，可连续接成道路网。' : '先点陆地起点，再点终点；每段直接接入汽车路网。'),
         grp('道路等级', segc(T.roadClass, [[1, '支路', '通行能力较低'], [2, '次干道', '城市普通道路'], [3, '主干道', '通行能力较高'], [4, '快速路', '快速道路等级']], function (v) { T.roadClass = v; })),
         grp('通行费', segc(T.roadToll || 0, [[0, '免费'], [0.5, U.fmtMoney(0.5) + '/公里'], [1, U.fmtMoney(1) + '/公里'], [2, U.fmtMoney(2) + '/公里']], function (v) { T.roadToll = v; })));
+    } else if (T.tool === 'facility') {
+      el.append(hint('building', '选择医院、体育场、大学、商业中心或大型公园，再点击可建设的陆地。设施会成为城市目的地。', '选择公共设施后点陆地放置'),
+        grp('设施类型', segc(T.facilityType, [['hosp', '医院'], ['stadium', '体育场'], ['uni', '大学'], ['shop', '商业中心'], ['park', '大型公园']], function (v) { T.facilityType = v; })));
+    } else if (T.tool === 'signal') {
+      el.append(hint('car', '点击道路交叉口设置或移除信号灯。信号灯增加路口平均等待时间，并进入道路通行评价。', '点道路交叉口开关信号灯'),
+        h('div', { class: 'note' }, '已设置信号灯：' + ((g.city.sandboxSignals || []).length) + ' 处'));
     } else if (T.tool === 'zone') {
       const choices = [
         [CM.LU.RURAL, '解除分区', '恢复为待开发用地'],
