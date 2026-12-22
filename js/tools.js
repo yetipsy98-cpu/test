@@ -1629,7 +1629,9 @@
       this.snapPt = sp || null; if (sp) { cur.x = sp.x; cur.y = sp.y; }
     }
     if (this.snapPt && CM.Grid && CM.Grid.snapOn() && (this.drag || this.tool === 'station' || this.tool === 'line')) CM.Grid.drawSnapMark(ctx, R, this.snapPt);
-    // 玩家交通信号灯在所有地图图层中保持可见。
+    // 空白建城的四侧城际口岸始终显示；车站吸附到这里后，可把地图外客流接进地铁网。
+    if (g.emptySandbox && CM.Fac) for (const f of CM.Fac.list(g.city)) if (f.ext) { const portal = CM.Fac.portal(f); if (!portal) continue; const p = R.P(portal.x, portal.y, 0); ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1683d8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#1683d8'; ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.font = '600 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(22,131,216,.95)'; ctx.lineWidth = 3; ctx.strokeText('城际接入', p.x, p.y - 12); ctx.fillText('城际接入', p.x, p.y - 12); ctx.restore(); }
+        // 玩家交通信号灯在所有地图图层中保持可见。
     if (g.city.sandboxSignals && g.city.sandboxSignals.length) for (const p0 of g.city.sandboxSignals) { const p = R.P(p0[0], p0[1], 0); ctx.save(); ctx.fillStyle = '#e11d48'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     // 绘线预览
     if (this.platDrag) {
