@@ -35,9 +35,9 @@
     return income;
   };
   City.prototype.addSandboxFacility = function (type, x, y) {
-    if (!this.emptySandbox || !['hosp', 'stadium', 'uni', 'shop', 'park'].includes(type)) return { ok: false, reason: '这种设施只能放在空白建城模式' };
+    if (!this.emptySandbox || !['hosp', 'stadium', 'uni', 'shop', 'park', 'busdepot', 'busterminal'].includes(type)) return { ok: false, reason: '这种设施只能放在空白建城模式' };
     const c = this.cellAt(x, y); if (c < 0 || this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER || this.lu[c] === LU.HILL) return { ok: false, reason: '设施需要放在可建设的陆地上' };
-    const names = { hosp: '医院', stadium: '体育场', uni: '大学', shop: '商业中心', park: '大型公园' }, id = 'sandbox_fac_' + Date.now().toString(36) + '_' + (this.planFacVer + 1);
+    const names = { hosp: '医院', stadium: '体育场', uni: '大学', shop: '商业中心', park: '大型公园', busdepot: '公交车场', busterminal: '巴士总站' }, id = 'sandbox_fac_' + Date.now().toString(36) + '_' + (this.planFacVer + 1);
     this.planFac ||= []; this.planFac.push({ id: id, n: names[type], t: type, at: [x, y], y0: [CM.game?.clock?.y || CFG.START.y, CM.game?.clock?.m || 1], plan: 'player' });
     this.planFacVer = (this.planFacVer || 0) + 1; this.version++; return { ok: true, name: names[type] };
   };
