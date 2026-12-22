@@ -1490,9 +1490,10 @@
         }));
     } else if (T.tool === 'road') {
       const transportEstimate = g.draft ? g.draftEval().transportCost || 0 : 0;
-      el.append(hint('car', T.roadStart ? '起点已选 · 再点陆地终点，可连续接成道路网。虚线道路属于待确认草案。' : '先点陆地起点，再点终点；道路会进入统一建设草案。'),
+      el.append(hint('car', T.roadStart ? '继续点道路转弯与路口，按折点连续画线；靠近路网时自动吸附。虚线是待确认草案。' : '点道路起点，再沿道路方向依次点转弯/路口；可选地面、地下或高架。'),
         grp('道路等级', segc(T.roadClass, [[1, '支路', '通行能力较低'], [2, '次干道', '城市普通道路'], [3, '主干道', '通行能力较高'], [4, '快速路', '快速道路等级']], function (v) { T.roadClass = v; })),
-        grp('通行费', segc(T.roadToll || 0, [[0, '免费'], [0.5, U.fmtMoney(0.5) + '/公里'], [1, U.fmtMoney(1) + '/公里'], [2, U.fmtMoney(2) + '/公里']], function (v) { T.roadToll = v; })),
+        grp('道路层级', segc(T.roadLevel, [['surface', '地面'], ['underground', '地下'], ['elevated', '高架']], function (v) { T.roadLevel = v; })),
+        grp('通行费 / 公里', segc(T.roadToll || 0, [[0, '免费'], [0.1, U.fmtMoney(0.1)], [0.2, U.fmtMoney(0.2)], [0.5, U.fmtMoney(0.5)]], function (v) { T.roadToll = v; })),
         h('div', { class: 'note' }, '交通草案施工估价：' + U.fmtMoney(transportEstimate) + ' · 确认建设时扣款；撤销或放弃不扣款。'));
     } else if (T.tool === 'facility') {
       el.append(hint('building', '选择医院、体育场、大学、商业中心或大型公园，再点击可建设的陆地。设施会成为城市目的地。', '选择公共设施后点陆地放置'),
