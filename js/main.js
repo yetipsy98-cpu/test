@@ -110,7 +110,7 @@
     CM.MenuBg.run(on);
   }
   function fail(e, what) {
-    console.error(e);
+    console.error('Startup failure stack:', e && e.stack || e);
     ui.openScreen(CM.U.h('div', { class: 'card' }, CM.U.h('h2', null, what + '失败'), CM.U.h('div', { class: 'callout bad' }, String(e && e.message || e)),
       CM.U.h('div', { class: 'modal-actions' }, CM.U.h('button', { class: 'btn primary', onclick: function () { if (CM.game) ui.closeScreen(); else ui.showStart(); } }, '确定'))));
   }
