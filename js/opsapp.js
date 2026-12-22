@@ -1,5 +1,5 @@
 'use strict';
-// 地铁芯（v2.5）：右下角满意度左边的线网管理系统，与「地铁圈」相呼应。集中管理全部线路与车站（基本信息、改名改色、运行速度与交路、列车运营、
+// 交通管理系统（v2.5）：右下角满意度左边的综合交通运营，与「地铁圈」相呼应。集中管理全部线路与车站（基本信息、改名改色、运行速度与交路、列车运营、
 // 站台规模、车站商业、装修），列车与过载提醒也在这里；绘线、建站仍在地图上完成。改动沿用原有规则：名称颜色立即生效，建设类进入草案。
 // 过载提醒：线路或车站连续两个月明显过载时，在入口上方出现一张小卡片，可以自动处理或定位后手动处理；不打断游戏，也不连续弹出。
 (function (CM) {
@@ -185,7 +185,7 @@
     for (const k of ['l', 's']) { const live = k === 'l' ? g.net.lines : g.net.stations; for (const id in T[k]) if (!live[id]) { delete T[k][id]; delete S[k][id]; } }
     while (log.length > KEEP_LOG) log.shift();
   };
-  // 线路重组（玩家反馈：贯通、拆开后地铁芯的趋势和改造效果对不上）：区段改归别的线路后，旧的月度记录不能再直接比较。
+  // 线路重组（玩家反馈：贯通、拆开后交通管理系统的趋势和改造效果对不上）：区段改归别的线路后，旧的月度记录不能再直接比较。
   // 贯通：被并线路的历史按月合计到保留线路（日客运量相加，满载取较大值），并记一条贯通记录；拆开、拆出支线：相关线路的历史从此重新开始。
   // 这些线路之前的改造记录都不再有可比性，一并作废。只改显示用的记录，不影响模拟
   A.restructure = function (g, off) {
@@ -254,7 +254,7 @@
   };
   CM.UI.prototype.showOpsPop = function (x) {
     const self = this; if (!this.g()) return;
-    this.toast('地铁芯：' + x.title + (x.sub ? '（' + x.sub + '）' : ''), x.level === 'bad' ? 'bad' : 'warn', { label: '查看待办', fn: function () { self.taskTab = 'todo'; self.openPage('tasks', 'todo', { root: true }); } });
+    this.toast('交通管理系统：' + x.title + (x.sub ? '（' + x.sub + '）' : ''), x.level === 'bad' ? 'bad' : 'warn', { label: '查看待办', fn: function () { self.taskTab = 'todo'; self.openPage('tasks', 'todo', { root: true }); } });
   };
   // 随界面刷新调用：换月且当月交通结果已发布时做一次月度检查，打开的 App 随之刷新
   CM.UI.prototype.tickOps = function (g) {
@@ -279,8 +279,8 @@
     if (onV._t !== nl) { onV._t = nl; onV.textContent = nl; }
   };
 
-  // ======================== 地铁芯 App ========================
-  // 线网管理系统。窗口尺寸与开合动画同「地铁圈」；左侧四个模块：总览（指标、待处理事项、负荷排行）、线路管理与车站管理（可筛选、搜索、排序的数据表）、列车管理。
+  // ======================== 交通管理系统 App ========================
+  // 综合交通运营。窗口尺寸与开合动画同「地铁圈」；左侧四个模块：总览（指标、待处理事项、负荷排行）、线路管理与车站管理（可筛选、搜索、排序的数据表）、列车管理。
   // 点表格的一行进入详情页，详情页按分页管理，左上角返回。建设类改动汇总在底部的草案栏
   const PAGE = 50, ROOT_OF = { line: 'lines', station: 'stations' }, SIZE_ORDER = { S: 1, M: 2, L: 3, XL: 4 };
   const pctText = function (v) { return v > 9.99 ? '>999%' : U.fmtPct(v, 0); };
@@ -394,7 +394,7 @@
     const st = { root: 'home', view: 'home', id: null, hist: [], page: 0, f: { lines: 'all', stations: 'all' }, q: { lines: '', stations: '' }, tab: { line: 'info', station: 'info', fare: 'fare' }, lineF: 'all', sel: new Set(), batch: false, ask: 0, metric: {}, sort: { lines: ['ord', 1], stations: ['flow', -1], stops: ['n', 1], finL: ['net', 1], finS: ['net', 1] } };
     let closing = false, endGateHold = null, refreshAfterEdit = false, refreshTimer = 0, editPointer = null;
     const back = h('div', { class: 'mc-back', onclick: function () { close(); } });
-    const app = h('div', { class: 'mc-app', role: 'dialog', 'aria-modal': 'true', 'aria-label': '地铁芯 · 线网管理系统', tabindex: '-1' });
+    const app = h('div', { class: 'mc-app', role: 'dialog', 'aria-modal': 'true', 'aria-label': '交通管理系统 · 综合交通运营', tabindex: '-1' });
     const bar = h('header', { class: 'mc-bar' }), content = h('main', { class: 'mc-content' }), draftBar = h('div', { class: 'mc-draft hidden' });
     const nets = function () { return g.draft ? g.draft.net : g.net; };
     // 关闭 App 后再执行（定位、回到地图操作），地图不被窗口挡住
@@ -415,6 +415,7 @@
       if (v === 'lines' || v === 'stations') { setRoot(v); if (target) (v === 'lines' ? openLine : openStation)(target); return; }
       if (v === 'fare') { setRoot('fare'); return; }
       if (v === 'finance') { setRoot('finance'); return; }
+      if (v === 'road' || v === 'bus') { setRoot(v); return; }
       if (v === 'takeover' && navs.takeover) { if (target) self._tk = { rid: target }; setRoot('takeover'); return; }
       if (v === 'gates' && !navs.gates.hidden) { setRoot('gates'); return; }
       setRoot(v === 'fleet' && g.fleet ? 'fleet' : 'home');
@@ -422,7 +423,7 @@
 
     // ---------------- 导航 ----------------
     const nav = function (v, icon, label) { return h('button', { class: 'mc-nav', 'aria-label': label, 'data-v': v, 'data-silent': '1', onclick: function () { if (st.root !== v || st.view !== v) sfx('tab'); setRoot(v); } }, ic(icon, 18), h('span', { class: 'lb' }, label), h('em', { style: { display: 'none' } })); };
-    const navs = { home: nav('home', 'chart', '总览'), lines: nav('lines', 'route', '线路管理'), stations: nav('stations', 'metro', '车站管理') };
+    const navs = { home: nav('home', 'chart', '总览'), lines: nav('lines', 'route', '地铁线路'), stations: nav('stations', 'metro', '地铁车站'), bus: nav('bus', 'car', '公交系统'), road: nav('road', 'car', '道路系统') };
     if (g.fleet) navs.fleet = nav('fleet', 'train', '列车管理');
     navs.finance = nav('finance', 'coin', '财务');   // 线路与车站收支、商业开发（v3.0 玩家建议）
     navs.fare = nav('fare', 'ticket', '票价管理');
@@ -444,7 +445,7 @@
       I18(stateEl);
     };
     const rail = h('nav', { class: 'mc-rail' },
-      h('div', { class: 'mc-brand' }, h('span', { class: 'mc-logo' }, ic('chip', 20)), h('div', null, h('b', null, '地铁芯'), h('small', null, '线网管理系统'))),
+      h('div', { class: 'mc-brand' }, h('span', { class: 'mc-logo' }, ic('chip', 20)), h('div', null, h('b', null, '交通管理系统'), h('small', null, '综合交通运营'))),
       h('div', { class: 'mc-nav-list' }, Object.values(navs)),
       stateEl,
       h('button', { class: 'mc-exit', 'aria-label': '回到城市', onclick: function () { close(); } }, ic('back', 16), h('span', { class: 'lb' }, '回到城市')));
@@ -1057,7 +1058,25 @@
         h('button', { class: 'btn sm primary', disabled: can.ok ? null : true, 'data-tip': can.ok ? null : can.reason, onclick: function () { const r = g.confirmDraft(); if (!r.ok) self.toast(r.reason || '不能确认', 'bad'); } }, ic('check', 13), '确认建设'));
       I18(draftBar);
     };
-    const VIEWS = { home: overview, lines: linesView, stations: stationsView, fleet: fleetView, finance: financeView, takeover: takeoverView, line: lineDetail, station: stationDetail, fare: fareView, gates: gatesView };
+    const roadView = function () {
+      const roads = g.city.sandboxRoads || [], lights = g.city.sandboxSignals || [];
+      setBar([['总览', function () { setRoot('home'); }], ['道路系统']]);
+      const items = roads.map(function (r, i) { const km = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) * CFG.CELL_M / 1000; const level = ['支路', '次干道', '主干道', '快速路'][r.cls - 1]; const fee = r.toll ? '收费 ' + U.fmtMoney(r.toll) + '/公里' : '免费'; return h('div', { class: 'mc-card mc-pad' }, h('b', null, '自建道路 ' + (i + 1)), h('div', { class: 'mc-muted' }, level + ' · ' + km.toFixed(1) + ' km · ' + fee)); });
+      const summary = h('div', { class: 'mc-kpis' }, kpi('玩家道路', roads.length + ' 段'), kpi('信号灯', lights.length + ' 处'));
+      const controls = h('section', { class: 'mc-card mc-pad' }, cardHead('道路建设与规则', '等级决定速度与通行能力；收费按每公里计入财政'), h('div', { class: 'mc-tools' }, h('button', { class: 'btn sm primary', onclick: then(function () { self.tools.setTool('road'); }) }, '回地图修路'), h('button', { class: 'btn sm', onclick: then(function () { self.tools.setTool('signal'); }) }, '设置交通信号灯')));
+      const note = h('div', { class: 'note' }, '信号灯把平均等待时间计入道路路网；收费道路和路口状况会进入城市圈反馈。');
+      setContent([summary, controls, items.length ? items : h('section', { class: 'mc-card' }, empty('car', '还没有玩家道路', '回地图选择道路等级和收费方式，再点起点、终点。')), note]);
+    };
+    const busView = function () {
+      const daily = CM.Bus ? CM.Bus.daily(g, g.model.dayType) : { riders: 0, net: 0, routes: [] }, routes = g.busRoutes || [];
+      setBar([['总览', function () { setRoot('home'); }], ['公交系统']]);
+      const rows = routes.map(function (r) { const d = daily.routes.find(function (x) { return x.id === r.id; }); const sub = r.stops.length + ' 站 · ' + r.buses + ' 辆 · 间隔 ' + r.interval + ' 分钟 · 票价 ' + U.fmtMoney(r.fare || 0); const money = '估算日客流 ' + U.fmtPeople(d ? d.riders : 0) + ' · 日收入 ' + U.fmtMoney(d ? d.income : 0) + ' · 日成本 ' + U.fmtMoney(d ? d.cost : 0); return h('div', { class: 'mc-card mc-pad' }, h('b', null, r.name), h('div', { class: 'mc-muted' }, sub), h('div', null, money)); });
+      const summary = h('div', { class: 'mc-kpis' }, kpi('公交线路', routes.length + ' 条'), kpi('估算日客流', U.fmtPeople(daily.riders)), kpi('日收支', U.fmtMoney(daily.net)));
+      const controls = h('section', { class: 'mc-card mc-pad' }, cardHead('公交线路与运营', '设站沿道路自动寻路；车辆、间隔和票价可调'), h('button', { class: 'btn sm primary', onclick: then(function () { self.tools.setTool('bus'); }) }, '回地图规划公交'));
+      const note = h('div', { class: 'note' }, '客流、票款与车辆运营成本按线路估算，并在月度财政中结算。');
+      setContent([summary, controls, rows.length ? rows : h('section', { class: 'mc-card' }, empty('car', '还没有公交线路', '先把道路接成网，再设两个以上的公交站。')), note]);
+    };
+    const VIEWS = { home: overview, lines: linesView, stations: stationsView, bus: busView, road: roadView, fleet: fleetView, finance: financeView, takeover: takeoverView, line: lineDetail, station: stationDetail, fare: fareView, gates: gatesView };
     const draw = function () {
       if (CM.game !== g) { close(null, true); return; }
       const keepLive = self.live;   // 详情面板的定时刷新项不受影响；App 内容按月与操作刷新
