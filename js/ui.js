@@ -206,7 +206,7 @@
     });
     this.right.append(h('div', { class: 'p-head' }, this.rBack, this.rBadge, this.rTitle, h('button', { class: 'iconbtn', 'data-tip': '收起', 'data-key': 'Esc', onclick: function () { self.closePanel(); } }, ic('close'))), this.rBody);
     // 底部：建设工具
-    const shortLabels = { select: 'Select', station: 'Stop', line: 'Line', edit: 'Edit', demolish: 'Erase', zone: 'Zone' };
+    const shortLabels = { select: 'Select', station: 'Stop', line: 'Line', road: 'Road', bus: 'Bus', edit: 'Edit', demolish: 'Erase', zone: 'Zone' };
     const tb = function (id, icon, label, key, onclick, cls) {
       const b = h('button', { class: 'tbtn ' + (cls || ''), 'data-tip': label, 'aria-label': label, 'data-act': key, onclick: function () {
         if (self.compact() && self.tools.tool === id && (id === 'line' || id === 'station')) self.toggleToolOptions();
@@ -219,6 +219,8 @@
       tb('select', 'cursor', '选择', 'tool.select', function () { self.tools.setTool('select'); }),
       tb('station', 'station', '建站', 'tool.station', function () { self.tools.setTool('station'); }),
       tb('line', 'route', '绘线', 'tool.line', function () { self.tools.setTool('line'); }),
+      tb('road', 'car', '修路', 'tool.road', function () { self.tools.setTool('road'); }),
+      tb('bus', 'car', '公交', 'tool.bus', function () { self.tools.setTool('bus'); }),
       tb('edit', 'pencil', '修改', 'tool.edit', function () { self.tools.setTool('edit'); }),
       tb('demolish', 'bulldozer', '拆除', 'tool.demolish', function () { self.tools.setTool('demolish'); }, 'danger'),
       tb('zone', 'map', '城市规划', 'tool.zone', function () { self.tools.setTool('zone'); }));
@@ -1245,7 +1247,9 @@
 
   UI.prototype.renderToolbar = function () {
     const g = this.g(), t = this.tools ? this.tools.tool : 'select';
-    for (const k of ['select', 'station', 'line', 'edit', 'demolish']) this.tbtns[k].classList.toggle('on', t === k);
+    for (const k of ['select', 'station', 'line', 'road', 'bus', 'edit', 'demolish']) this.tbtns[k].classList.toggle('on', t === k);
+    this.tbtns.road.classList.toggle('hidden', !g || !g.econ.isFree());
+    this.tbtns.bus.classList.toggle('hidden', !g || !g.econ.isFree());
     // 当前工具的滑动高亮
     const ab = this.tbtns[t];
     if (ab && ab.offsetWidth) {
@@ -1411,7 +1415,7 @@
     const colorLine = T.chain && net.lines[T.lineChoice];
     const lineColor = colorLine ? colorLine.color : T.nextLineColor(true);
     const nMulti = this.multi ? this.multi.stations.size + this.multi.segs.size : 0;
-    const key = [T.tool, T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType].join('|');
+    const key = [T.tool, T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.roadClass, T.roadStart ? T.roadStart.join(',') : '', T.busDraft.length, T.busBuses, T.busInterval].join('|');
     if (key === this._toKey && !el.classList.contains('hidden')) return;
     const sameStep = el.dataset.tool === T.tool && el.dataset.chain === String(T.chain || '');
     const scrollTop = sameStep && !el.classList.contains('hidden') ? el.scrollTop : 0;
@@ -1448,7 +1452,23 @@
     const formCtl = () => grp('站台形式', h('select', { 'aria-label': '站台形式', onchange: e => { T.platForm = e.target.value; } }, M.PF_LIST.map(f => h('option', { value: f, selected: f === (T.platForm || M.defPf(T.buildType)) ? true : null }, M.pfName[f]))));
     this._replacingToolOpts = true;
     try { el.innerHTML = ''; } finally { this._replacingToolOpts = false; }
-    if (T.tool === 'zone') {
+    if (T.tool === 'bus') {
+      const finish = h('button', { class: 'btn sm primary', onclick: function () {
+        const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval);
+        if (result.error) { self.toast(result.error, 'bad'); return; }
+        T.busDraft = []; self.renderToolOpts(); self.toast(result.route.name + ' 已接入道路运行', 'good');
+      } }, '完成公交线');
+      const clear = h('button', { class: 'btn sm ghost', onclick: function () { T.busDraft = []; self.renderToolOpts(); } }, '清空站点');
+      el.append(hint('car', '依次点击道路附近设置公交站；完成后按最短道路路径连接成环线。', '依次点道路设站，完成后生成公交环线'),
+        finish, clear, grp('车辆数', segc(T.busBuses, [[2, '2 辆'], [4, '4 辆'], [8, '8 辆'], [12, '12 辆']], function (v) { T.busBuses = v; })),
+        grp('发车间隔', segc(T.busInterval, [[5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟'], [20, '20 分钟']], function (v) { T.busInterval = v; })),
+        T.busDraft.length ? h('div', { class: 'note' }, '已选公交站：' + T.busDraft.length) : null,
+        (g.busRoutes || []).map(function (r) { return h('div', { class: 'note' }, r.name + ' · ' + r.buses + ' 辆 · ' + r.interval + ' 分钟',
+          h('button', { class: 'btn sm ghost', onclick: function () { g.busRoutes = g.busRoutes.filter(x => x.id !== r.id); g.touch(); self.renderToolOpts(); } }, '删除')); }));
+    } else if (T.tool === 'road') {
+      el.append(hint('car', T.roadStart ? '起点已选 · 再点陆地终点，可连续接成道路网。' : '先点陆地起点，再点终点；每段直接接入汽车路网。'),
+        grp('道路等级', segc(T.roadClass, [[1, '支路', '通行能力较低'], [2, '次干道', '城市普通道路'], [3, '主干道', '通行能力较高'], [4, '快速路', '快速道路等级']], function (v) { T.roadClass = v; })));
+    } else if (T.tool === 'zone') {
       const choices = [
         [CM.LU.RURAL, '解除分区', '恢复为待开发用地'],
         [CM.LU.RES, '住宅', '优先发展居住用地'],

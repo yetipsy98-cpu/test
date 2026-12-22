@@ -4149,6 +4149,7 @@
     this.drawHeritage(ctx, under);
     this.drawDemolitions(ctx, under);
     this.drawMetro(ctx, ui);
+    if (CM.Bus) CM.Bus.draw(ctx, this, g);
     if (CM.CityLink) CM.CityLink.draw(this, ctx, (1 - under) * (1 - this.layerFade));
     if (CM.Juris) CM.Juris.draw(this, ctx, (1 - under) * (1 - this.layerFade));   // 一图两城（v3.3）：两城的陆地边界
     this.drawPortals(ctx, (1 - under) * (1 - this.layerFade));

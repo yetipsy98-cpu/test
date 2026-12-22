@@ -1322,7 +1322,8 @@
       econ: this.econ.serialize(),
       tasks: this.tasks.serialize(),
       corp: this.corp || undefined,   // 地铁公司的政府合同：招标、履约中与已结束的合同、履约信誉（v2.5）
-      fleet: this.fleet || undefined,   // 车队：列车（车型、编组、购置年月与价格、配属线路与交路）与各线运营模式（v2.5）
+      fleet: this.fleet || undefined,
+      busRoutes: this.busRoutes || undefined,   // 车队：列车（车型、编组、购置年月与价格、配属线路与交路）与各线运营模式（v2.5）
       opsNote: this.opsNote || undefined,   // 地铁芯的过载提醒：持续月数与静默期（v2.5）
       events: this.events.slice(-300),
       history: this.history.slice(-1200),
@@ -1379,6 +1380,7 @@
       g.noTasks = !!s.noTasks && g.mode === 'free';
       dateLegacyLinks(s);
       g.net = s.net;
+      g.busRoutes = Array.isArray(s.busRoutes) ? s.busRoutes.filter(r => r && Array.isArray(r.pts) && Array.isArray(r.stops)) : [];
       g.tasks = CM.Tasks.restore(s.tasks);
       M.pruneLinks(g.net);
       M.pruneShared(g.net);

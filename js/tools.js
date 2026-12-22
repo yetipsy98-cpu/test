@@ -9,6 +9,7 @@
     this.R = R; this.ui = ui;
     this.tool = 'select';
     this.zoneType = CM.LU.RES;
+    this.roadClass = 2; this.roadStart = null; this.busDraft = []; this.busBuses = 4; this.busInterval = 10;
     this.buildType = 'underground'; this.stationSize = 'M'; this.platLen = 'M'; this.platForm = null;
     this.stationMode = 'station'; this.linkFrom = null; this.linkWidth = 'std';   // 建站工具：建车站或修换乘通道（v3.7）
     this.lineChoice = 'new';
@@ -31,7 +32,7 @@
     this.tool = t;
     this.pointMode = '';
     this.chain = null; this.bends = []; this.drag = null; this.hint = null; this.hover = null; this.lineLock = false; this.snapPt = null; this.lastSeg = null; this.meas = { pts: [], done: false };
-    this.linkFrom = null; this.platDir = null; if (t !== 'station') this.stationMode = 'station';
+    this.linkFrom = null; this.platDir = null; this.roadStart = null; if (t !== 'bus') this.busDraft = []; if (t !== 'station') this.stationMode = 'station';
     this.ui.setTooltip(null);
     this.ui.onToolChange(t);
   };
@@ -936,6 +937,25 @@
     // 多选：Ctrl / Shift + 点击车站或轨道（选择、修改工具）
     if (multiKey && (st || seg) && (this.tool === 'select' || this.tool === 'edit' || this.tool === 'demolish')) { ui.toggleMulti(st ? 'station' : 'seg', st || seg); this.updateHover(sx, sy, mod); return; }
     switch (this.tool) {
+      case 'bus': {
+        if (!g.econ.isFree()) { ui.toast('公交自由建造目前只在沙盒模式开放', 'info'); break; }
+        const c = g.city.cellAt(w.x, w.y);
+        const L = R.pickRoad(sx, sy, w, touch);
+        if (!L && (c < 0 || g.city.street[c] !== 1)) { ui.toast('公交站点要放在现有道路附近；可先修路', 'info'); break; }
+        this.busDraft.push([w.x, w.y]); ui.renderToolOpts(); sfx('soft');
+        break;
+      }
+      case 'road': {
+        if (!g.econ.isFree()) { ui.toast('道路自由建造目前只在沙盒模式开放', 'info'); break; }
+        const c = g.city.cellAt(w.x, w.y), p = [w.x, w.y];
+        if (c < 0 || g.city.landFrac[c] < 0.5 || g.city.lu[c] === CM.LU.WATER) { ui.toast('道路必须建在陆地上', 'info'); break; }
+        if (!this.roadStart) { this.roadStart = p; ui.renderToolOpts(); ui.toast('起点已选，再点终点修路', 'info'); break; }
+        const result = g.city.addSandboxRoad(this.roadStart, p, this.roadClass);
+        if (!result.ok) { ui.toast(result.reason, 'info'); this.roadStart = null; ui.renderToolOpts(); break; }
+        this.roadStart = p; g.city.updateStreets(); g._graphsDirty = true; g.touch();
+        sfx('place'); ui.renderToolOpts();
+        break;
+      }
       case 'zone': {
         const c = g.city.cellAt(w.x, w.y);
         const result = g.city.zoneCell(c, this.zoneType);

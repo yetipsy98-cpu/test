@@ -16,6 +16,7 @@
     this.W = CFG.W; this.H = CFG.H; this.N = this.W * this.H;
     this.VW = this.W + 1; this.VH = this.H + 1; this.V = this.VW * this.VH;
     this.version = 0; this.roadVersion = 0; this.roadGrowthVersion = 0;
+    this.sandboxRoads = [];
     this.lockVer = 0;        // 区域开放状态（可建设范围缓存，见 lockState）
     this.geoVer = 0;         // 线路几何依赖的城市数据（水面、铁路、地标、机场）：月度增长不变，线路几何不必每月重算
     this.dirty = new Set();
@@ -1652,8 +1653,40 @@
         }
       }
     }
+     this.applySandboxRoads();
   };
 
+  // 沙盒道路：玩家按路网格线建造，直接进入城市汽车图。
+  City.prototype.addSandboxRoad = function (a, b, cls) {
+    if (!Array.isArray(a) || !Array.isArray(b) || ![1, 2, 3, 4].includes(cls)) return { ok: false, reason: '道路参数无效' };
+    const length = U.dist(a[0], a[1], b[0], b[1]);
+    if (length < 0.08) return { ok: false, reason: '道路太短，请拉开起终点' };
+    const samples = Math.max(2, Math.ceil(length * 8));
+    for (let k = 0; k <= samples; k++) {
+      const t = k / samples, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, c = this.cellAt(x, y);
+      if (c < 0 || this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER) return { ok: false, reason: '道路必须建在陆地上' };
+    }
+    this.sandboxRoads ||= [];
+    for (let k = 0; k <= samples; k++) { const t = k / samples, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, c = this.cellAt(x, y); if (c >= 0) this.street[c] = 1; }
+    this.sandboxRoads.push({ a: [a[0], a[1]], b: [b[0], b[1]], cls: cls });
+    this.version++; this.roadVersion++;
+    return { ok: true };
+  };
+  City.prototype.applySandboxRoads = function () {
+    const W = this.W, H = this.H, VW = this.VW, cls = this.eCls, block = this.eBlock;
+    for (const r of this.sandboxRoads || []) {
+      const a = r.a, b = r.b, n = Math.max(2, Math.ceil(U.dist(a[0], a[1], b[0], b[1]) * 8));
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+        const hi = U.clamp(Math.round(y), 0, H), hx = U.clamp(Math.floor(x), 0, W - 1);
+        const vi = U.clamp(Math.round(x), 0, W), vy = U.clamp(Math.floor(y), 0, H - 1);
+        const he = this.eOff[0] + hi * W + hx, ve = this.eOff[1] + vy * VW + vi;
+        const hd = Math.hypot(x - (hx + 0.5), y - hi), vd = Math.hypot(x - vi, y - (vy + 0.5));
+        const e = hd <= vd ? he : ve;
+        if (!block[e] && cls[e] < r.cls) cls[e] = r.cls;
+      }
+    }
+  };
   // 构建步行图（CSR）与汽车图（收缩后的路段 + 小区连接线）
   // 分步执行（v2.5 性能）：月结时每步之间让出主线程；结果与一次算完相同
   City.prototype.buildGraphs = function () { const it = this.buildGraphsGen(); while (!it.next().done); };
@@ -2410,6 +2443,7 @@
     const out = {
       seed: this.seed,
       plan: U.packTyped(this.plan, 'u8'),
+      sandboxRoads: this.sandboxRoads && this.sandboxRoads.length ? this.sandboxRoads : undefined,
       pop: U.packTyped(this.pop, 'f32'), jobs: U.packTyped(this.jobs, 'f32'), bh: U.packTyped(this.bh, 'f32'),
       taken: U.packTyped(this.taken, 'f32'), lu: U.packTyped(this.lu, 'u8'), street: U.packTyped(this.street, 'u8'),
       urbanYear: U.packTyped(this.urbanYear, 'u16'),
@@ -2455,6 +2489,7 @@
   };
   City.prototype.restore = function (s, year) { const it = this.restoreGen(s, year); let r = it.next(); while (!r.done) r = it.next(); };
   City.prototype.restoreGen = function* (s, year) {
+    this.sandboxRoads = Array.isArray(s.sandboxRoads) ? s.sandboxRoads.filter(r => r && Array.isArray(r.a) && Array.isArray(r.b) && [1, 2, 3, 4].includes(r.cls)) : [];
     this.lockRuleOld = (s.lockRule || 1) < 3; this.lockVer++; this._lk = null;
     const N = this.N;
     const chk = function (a, n) { if (a.length !== n) throw new Error('城市数据尺寸不符'); return a; };
