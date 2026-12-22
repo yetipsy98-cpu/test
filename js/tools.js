@@ -9,7 +9,7 @@
     this.R = R; this.ui = ui;
     this.tool = 'select';
     this.zoneType = CM.LU.RES;
-    this.roadClass = 2; this.roadToll = 0; this.roadStart = null; this.busDraft = []; this.busBuses = 4; this.busInterval = 10; this.busFare = 2;
+    this.roadClass = 2; this.roadToll = 0; this.roadStart = null; this.busDraft = []; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2;
     this.buildType = 'underground'; this.stationSize = 'M'; this.platLen = 'M'; this.platForm = null;
     this.stationMode = 'station'; this.linkFrom = null; this.linkWidth = 'std';   // 建站工具：建车站或修换乘通道（v3.7）
     this.lineChoice = 'new';
@@ -32,7 +32,7 @@
     this.tool = t;
     this.pointMode = '';
     this.chain = null; this.bends = []; this.drag = null; this.hint = null; this.hover = null; this.lineLock = false; this.snapPt = null; this.lastSeg = null; this.meas = { pts: [], done: false };
-    this.linkFrom = null; this.platDir = null; this.roadStart = null; if (t !== 'bus') this.busDraft = []; if (t !== 'station') this.stationMode = 'station';
+    this.linkFrom = null; this.platDir = null; this.roadStart = null; if (t !== 'bus') { this.busDraft = []; this.busPreview = null; } if (t !== 'station') this.stationMode = 'station';
     this.ui.setTooltip(null);
     this.ui.onToolChange(t);
   };
@@ -942,7 +942,7 @@
         const c = g.city.cellAt(w.x, w.y);
         const L = R.pickRoad(sx, sy, w, touch);
         if (!L && (c < 0 || g.city.street[c] !== 1)) { ui.toast('公交站点要放在现有道路附近；可先修路', 'info'); break; }
-        this.busDraft.push([w.x, w.y]); ui.renderToolOpts(); sfx('soft'); ui.toast('已设置公交第 ' + this.busDraft.length + ' 站', 'good');
+        this.busDraft.push([w.x, w.y]); this.busPreview = CM.Bus.preview(g, this.busDraft); ui.renderToolOpts(); sfx('soft'); ui.toast('已设置公交第 ' + this.busDraft.length + ' 站', 'good');
         break;
       }
       case 'road': {
@@ -1632,6 +1632,18 @@
         ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.restore();
       }
     }
+    if (this.tool === 'road' && cur) {
+      const p0 = this.roadStart, q = R.P(cur.x, cur.y, 0);
+      ctx.save(); ctx.lineCap = 'round';
+      if (p0) { const a = R.P(p0[0], p0[1], 0), colors = ['#596579', '#657b96', '#d18b24', '#3c76d2', '#6655a8'], col = colors[this.roadClass] || colors[2];
+        ctx.strokeStyle = 'rgba(255,255,255,0.96)'; ctx.lineWidth = Math.max(8, Math.min(15, R.z * 0.48)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(4, Math.min(10, R.z * 0.34)); ctx.setLineDash([10, 6]); ctx.lineDashOffset = -R.time * 18; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = col; ctx.lineWidth = 2; for (const p of [a, q]) { ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        const km = U.dist(p0[0], p0[1], cur.x, cur.y) * CFG.CELL_M / 1000, label = km.toFixed(1) + ' km' + (this.roadToll ? ' · 收费 ' + this.roadToll + '/公里' : ' · 免费');
+        const mx = (a.x + q.x) / 2, my = (a.y + q.y) / 2; ctx.font = '600 12px system-ui'; const tw = ctx.measureText(label).width + 16; ctx.fillStyle = 'rgba(30,42,60,.92)'; if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(mx - tw / 2, my - 22, tw, 20, 10); ctx.fill(); } else ctx.fillRect(mx - tw / 2, my - 22, tw, 20); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, mx, my - 12);
+      } else { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#3c76d2'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      ctx.restore();
+    }
     if (this.tool === 'line' && this.chain && net.stations[this.chain] && cur && !this.platDrag) {
       const st = this.hover && this.hover.kind === 'station' ? net.stations[this.hover.id] : null;
       const end = st ? [st.x, st.y] : [cur.x, cur.y];
@@ -1895,20 +1907,19 @@
     }
     return points;
   }
+  Bus.preview = function (g, stops) {
+    if (!g || !g.city || !Array.isArray(stops) || stops.length < 2) return null;
+    const city = g.city; city.updateStreets(); city.buildGraphs(); if (!city.car) return null;
+    const nodes = stops.map(p => nearestNode(city, p[0], p[1])); if (nodes.some(n => n < 0)) return null;
+    const pts = []; for (let k = 0; k < nodes.length; k++) { const part = pathBetween(city, nodes[k], nodes[(k + 1) % nodes.length]); if (!part) return null; for (const p of part) if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.002) pts.push(p); }
+    return pts.length >= 2 ? pts : null;
+  };
   Bus.make = function (g, stops, buses, interval, fare) {
     const city = g.city;
     if (!g.econ.isFree()) return { error: '公交自由建造目前只在沙盒模式开放' };
     if (stops.length < 2) return { error: '至少需要两个站点，并确保站点接入道路' };
-    city.updateStreets(); city.buildGraphs();
-    if (!city.car) return { error: '城市道路图尚未准备好' };
-    const nodes = stops.map(p => nearestNode(city, p[0], p[1]));
-    if (nodes.some(n => n < 0)) return { error: '有站点没有接入道路，请把站点放在道路附近' };
-    let pts = [];
-    for (let k = 0; k < nodes.length; k++) {
-      const part = pathBetween(city, nodes[k], nodes[(k + 1) % nodes.length]);
-      if (!part) return { error: '站点之间没有连通道路，请先把道路接起来' };
-      for (const p of part) if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.002) pts.push(p);
-    }
+    const pts = Bus.preview(g, stops);
+    if (!pts) return { error: '站点之间没有连通道路，请先把道路接起来，并确认站点贴近道路' };
     if (pts.length < 2) return { error: '公交路线太短' };
     const route = { id: 'bus_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '公交 ' + ((g.busRoutes || []).length + 1) + '号线',
       stops: stops.map(p => [p[0], p[1]]), pts: pts, buses: Math.max(1, Math.min(30, buses | 0)), interval: Math.max(2, Math.min(60, interval | 0)), fare: Math.max(0, Number(fare) || CFG.fareDefault.flat) };
@@ -1976,6 +1987,9 @@
       ctx.restore();
     }
     if (draft && draft.length) {
+      const pts = CM.tools && CM.tools.busPreview, cur = CM.tools && CM.tools.cursor;
+      if (pts && pts.length > 1) { ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = 8; ctx.beginPath(); pts.forEach(function (p, i) { const q = R.P(p[0], p[1], 0); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }); ctx.stroke(); ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 4; ctx.setLineDash([9, 5]); ctx.lineDashOffset = -R.time * 18; ctx.stroke(); ctx.setLineDash([]); ctx.restore(); }
+      else if (cur && draft.length) { const a = R.P(draft[draft.length - 1][0], draft[draft.length - 1][1], 0), b = R.P(cur.x, cur.y, 0); ctx.save(); ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore(); }
       ctx.save(); ctx.globalAlpha = 0.95;
       for (let i = 0; i < draft.length; i++) {
         const s = R.P(draft[i][0], draft[i][1], 0); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, Math.PI * 2); ctx.fill();
