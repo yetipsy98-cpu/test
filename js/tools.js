@@ -1609,7 +1609,20 @@
     this.tagPrev = this.tagRect; this.tagRect = null;
     const g = this.game(); if (!g) return;
     const net = this.net();
-    const drawRoad = (road, color, width, dash, piers) => CM.drawSandboxRoadStroke(ctx, R, g.city, road, color, width, dash, piers);
+    const drawRoad = (road, color, width, dash, piers) => {
+      const len = Math.hypot(road.b[0] - road.a[0], road.b[1] - road.a[1]), steps = Math.max(2, Math.ceil(len * 3));
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps, x = road.a[0] + (road.b[0] - road.a[0]) * t, y = road.a[1] + (road.b[1] - road.a[1]) * t;
+        const h = road.level === 'elevated' ? .12 : road.level === 'underground' ? -.04 : road.level === 'bridge' ? Math.max(0, Math.min(road.bridgeRise || .06, len * t / (road.bridgeRamp || 2.5) * (road.bridgeRise || .06), (len - len * t) / (road.bridgeRamp || 2.5) * (road.bridgeRise || .06))) : 0;
+        const p = R.P(x, y, h); if (!i) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      if (road.level === 'bridge' && piers) { ctx.strokeStyle = 'rgba(55,66,75,.75)'; ctx.lineWidth = 2; ctx.setLineDash([2, 6]); ctx.stroke(); ctx.beginPath(); }
+      ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = width + 4; ctx.setLineDash([]); ctx.stroke();
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) { const t = i / steps, x = road.a[0] + (road.b[0] - road.a[0]) * t, y = road.a[1] + (road.b[1] - road.a[1]) * t; const h = road.level === 'elevated' ? .12 : road.level === 'underground' ? -.04 : road.level === 'bridge' ? Math.max(0, Math.min(road.bridgeRise || .06, len * t / (road.bridgeRamp || 2.5) * (road.bridgeRise || .06), (len - len * t) / (road.bridgeRamp || 2.5) * (road.bridgeRise || .06))) : 0; const p = R.P(x, y, h); if (!i) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.stroke(); ctx.restore();
+    };
     if (this.tool === 'measure') this.drawMeasure(ctx, R);
     const cur = this.cursor;
     this.drawLockHover(ctx, R, performance.now());
@@ -2009,8 +2022,6 @@
     ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = width + 4; ctx.setLineDash([]); ctx.stroke();
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.stroke(); ctx.restore();
   }
-  // Expose renderer helper explicitly so overlay callbacks remain stable across fallback/recovery paths.
-  CM.drawSandboxRoadStroke = drawSandboxRoadStroke;
   function pathBetween(city, start, goal) {
     const G = city.car, N = G.nN;
     if (!G || start < 0 || goal < 0) return null;
