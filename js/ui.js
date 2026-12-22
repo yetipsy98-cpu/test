@@ -2411,6 +2411,7 @@
     } else if (sel.kind === 'road') this.openPage('road', sel.id, { replaceTop: this.topIs(['station', 'line', 'road', 'zone', 'facility']) });
     else if (sel.kind === 'zone') this.openPage('zone', sel.id, { replaceTop: this.topIs(['station', 'line', 'road', 'zone', 'facility']) });
     else if (sel.kind === 'facility') this.openPage('facility', sel.id, { replaceTop: this.topIs(['station', 'line', 'road', 'zone', 'facility']) });
+    if (this.renderToolOpts) this.renderToolOpts();
   };
   // ---------------- 多选（批量修改） ----------------
   UI.prototype.setMulti = function (sel) {
