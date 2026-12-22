@@ -1455,7 +1455,7 @@
     this._replacingToolOpts = true;
     try { el.innerHTML = ''; } finally { this._replacingToolOpts = false; }
     if (T.tool === 'bus') {
-      const bd = CM.Bus.daily(g, g.model.dayType);
+      const bd = CM.Bus.daily(g, g.model.dayType), transportEstimate = g.draft ? g.draftEval().transportCost || 0 : 0;
       const finish = h('button', { class: 'btn sm primary', disabled: T.busDraft.length < 2 ? true : null, 'data-tip': T.busDraft.length < 2 ? '至少设置两个公交站后才能完成' : '按道路最短路径连接为公交环线', onclick: function () {
         const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval, T.busFare, true);
         if (result.error) { self.toast(result.error, 'bad'); return; }
@@ -1465,7 +1465,7 @@
       } }, '完成公交线');
       const clear = h('button', { class: 'btn sm ghost', onclick: function () { T.busDraft = []; T.busPreview = null; self.renderToolOpts(); } }, '清空站点');
       el.append(hint('car', '依次点击道路附近设置公交站；完成后按最短道路路径连接成环线。', '依次点道路设站，完成后生成公交环线'),
-        finish, clear, grp('车辆数', segc(T.busBuses, [[2, '2 辆'], [4, '4 辆'], [8, '8 辆'], [12, '12 辆']], function (v) { T.busBuses = v; })),
+        finish, clear, h('div', { class: 'note' }, '交通草案施工估价：' + U.fmtMoney(transportEstimate) + ' · 新线路加入草案后可撤销；确认建设时扣款。'), grp('车辆数', segc(T.busBuses, [[2, '2 辆'], [4, '4 辆'], [8, '8 辆'], [12, '12 辆']], function (v) { T.busBuses = v; })),
         grp('发车间隔', segc(T.busInterval, [[5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟'], [20, '20 分钟']], function (v) { T.busInterval = v; })),
         grp('单程票价', segc(T.busFare, [[1, '1 元'], [2, '2 元'], [3, '3 元'], [4, '4 元']], function (v) { T.busFare = v; })),
         T.busDraft.length ? h('div', { class: 'note' }, '已选 ' + T.busDraft.length + ' 站 · 按道路顺序闭合为环线') : h('div', { class: 'note muted' }, '还没有站点：请在已建道路旁逐个点击至少两个站点。'),
@@ -1484,9 +1484,11 @@
               h('button', { class: 'btn sm ghost', onclick: function () { g.busRoutes = g.busRoutes.filter(x => x.id !== r.id); g.touch(); self.renderToolOpts(); } }, '删除')));
         }));
     } else if (T.tool === 'road') {
-      el.append(hint('car', T.roadStart ? '起点已选 · 再点陆地终点，可连续接成道路网。' : '先点陆地起点，再点终点；每段直接接入汽车路网。'),
+      const transportEstimate = g.draft ? g.draftEval().transportCost || 0 : 0;
+      el.append(hint('car', T.roadStart ? '起点已选 · 再点陆地终点，可连续接成道路网。虚线道路属于待确认草案。' : '先点陆地起点，再点终点；道路会进入统一建设草案。'),
         grp('道路等级', segc(T.roadClass, [[1, '支路', '通行能力较低'], [2, '次干道', '城市普通道路'], [3, '主干道', '通行能力较高'], [4, '快速路', '快速道路等级']], function (v) { T.roadClass = v; })),
-        grp('通行费', segc(T.roadToll || 0, [[0, '免费'], [0.5, U.fmtMoney(0.5) + '/公里'], [1, U.fmtMoney(1) + '/公里'], [2, U.fmtMoney(2) + '/公里']], function (v) { T.roadToll = v; })));
+        grp('通行费', segc(T.roadToll || 0, [[0, '免费'], [0.5, U.fmtMoney(0.5) + '/公里'], [1, U.fmtMoney(1) + '/公里'], [2, U.fmtMoney(2) + '/公里']], function (v) { T.roadToll = v; })),
+        h('div', { class: 'note' }, '交通草案施工估价：' + U.fmtMoney(transportEstimate) + ' · 确认建设时扣款；撤销或放弃不扣款。'));
     } else if (T.tool === 'facility') {
       el.append(hint('building', '选择医院、体育场、大学、商业中心或大型公园，再点击可建设的陆地。设施会成为城市目的地。', '选择公共设施后点陆地放置'),
         grp('设施类型', segc(T.facilityType, [['hosp', '医院'], ['stadium', '体育场'], ['uni', '大学'], ['shop', '商业中心'], ['park', '大型公园']], function (v) { T.facilityType = v; })));
