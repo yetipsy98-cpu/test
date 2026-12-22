@@ -1643,7 +1643,7 @@
     }
         // 待确认的道路草案也要在地图上可见，使用虚线与亮色区分已建道路，避免“草案里有、地图上没有”。
     if (g.emptySandbox && g.draft) for (const road of (g.draft.roads || []).slice(g.draft.roadBaseCount || 0)) {
-      const a = R.P(road.a[0], road.a[1], 0), b = R.P(road.b[0], road.b[1], 0);
+      const zh = road.level === 'elevated' ? 0.12 : road.level === 'underground' ? -0.04 : 0, a = R.P(road.a[0], road.a[1], zh), b = R.P(road.b[0], road.b[1], zh);
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 10; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = road.level === 'elevated' ? '#e4872c' : road.level === 'underground' ? '#8b6fc2' : '#20a4d8'; ctx.lineWidth = 6; ctx.setLineDash(road.level === 'underground' ? [4, 5] : [10, 6]); ctx.lineDashOffset = -R.time * 18; ctx.stroke();
