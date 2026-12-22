@@ -933,11 +933,10 @@
   };
   Game.prototype.stageSandboxRoad = function (a, b, cls, toll, level) {
     if (!this.emptySandbox || !Array.isArray(a) || !Array.isArray(b)) return { error: '道路只能加入空白建城草案' };
-    const c0 = this.city, len = U.dist(a[0], a[1], b[0], b[1]);
-    if (len < 0.08) return { error: '道路太短，请拉开起终点' };
-    const n = Math.max(2, Math.ceil(len * 8));
-    for (let k = 0; k <= n; k++) { const t = k / n, i = c0.cellAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (i < 0 || c0.landFrac[i] < 0.5 || c0.lu[i] === CM.LU.WATER) return { error: '道路必须全程建在可建设陆地上' }; }
-    const road = { id: 'road_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), a: [a[0], a[1]], b: [b[0], b[1]], cls: [1, 2, 3, 4].includes(cls) ? cls : 2, toll: Math.max(0, Number(toll) || 0), level: ['surface', 'underground', 'elevated'].includes(level) ? level : 'surface', planned: true };
+    const c0 = this.city, roadLevel = ['surface', 'underground', 'elevated', 'bridge'].includes(level) ? level : 'surface';
+    const valid = c0.validateSandboxRoad(a, b, roadLevel);
+    if (!valid.ok) return { error: valid.reason };
+    const road = { id: 'road_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), a: [a[0], a[1]], b: [b[0], b[1]], cls: [1, 2, 3, 4].includes(cls) ? cls : 2, toll: Math.max(0, Number(toll) || 0), level: roadLevel, bridgeRise: roadLevel === 'bridge' ? 0.06 : 0, bridgeRamp: roadLevel === 'bridge' ? 2.5 : 0, planned: true };
     return this.editTransportPlan(d => { d.roads.push(road); });
   };
   Game.prototype.stageSandboxBus = function (route) {
@@ -1030,8 +1029,9 @@
       let transportCost = 0, transportCount = 0;
       for (const road of (d.roads || []).slice(d.roadBaseCount || 0)) {
         const km = U.dist(road.a[0], road.a[1], road.b[0], road.b[1]) * CFG.CELL_M / 1000;
-        const amount = km * (CFG.cost.trackPerKm[road.level || 'surface'] || CFG.cost.trackPerKm.surface) * (classK[road.cls] || classK[2]) * ci;
-        if (amount > 0) { ev.items.push({ kind: 'construction', label: '道路建设 · ' + ({ surface: '地面', underground: '地下', elevated: '高架' }[road.level || 'surface']) + ' · ' + U.fmtKm(km) + (road.toll > 0 ? ' · 收费道路' : ''), amount: amount, ref: road.id }); ev.byKind.construction += amount; ev.total += amount; transportCost += amount; transportCount++; }
+        const levelKey = road.level === 'bridge' ? 'elevated' : (road.level || 'surface'), bridgeFactor = road.level === 'bridge' ? 1.75 : 1;
+        const amount = km * (CFG.cost.trackPerKm[levelKey] || CFG.cost.trackPerKm.surface) * (classK[road.cls] || classK[2]) * ci * bridgeFactor;
+        if (amount > 0) { ev.items.push({ kind: 'construction', label: '道路建设 · ' + ({ surface: '地面', underground: '地下', elevated: '高架', bridge: '桥梁（含接岸缓坡与桥墩）' }[road.level || 'surface']) + ' · ' + U.fmtKm(km) + (road.toll > 0 ? ' · 收费道路' : ''), amount: amount, ref: road.id }); ev.byKind.construction += amount; ev.total += amount; transportCost += amount; transportCount++; }
       }
       for (const route of (d.busRoutes || []).slice(d.busBaseCount || 0)) {
         let m = 0; for (let i = 1; i < route.pts.length; i++) m += Math.hypot(route.pts[i][0] - route.pts[i - 1][0], route.pts[i][1] - route.pts[i - 1][1]) * CFG.CELL_M;
