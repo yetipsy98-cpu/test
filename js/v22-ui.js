@@ -85,7 +85,7 @@
     anim(performance.now());
     const tick = function (now) {
       if (self._ld !== L || !fill.isConnected) return;
-      const dt = Math.min(0.1, (now - L.t) / 1000); L.t = now;
+      const dt = U.clamp((now - L.t) / 1000, 0, 0.1); L.t = now;
       // 先较快追上报告的进度，之后向下一个上限缓慢前移；完成时补满
       if (L.disp < L.goal) L.disp += (L.goal - L.disp) * (1 - Math.exp(-dt * (L.done ? 9 : 5))) + dt * 0.01;
       else L.disp += (L.cap - L.disp) * (1 - Math.exp(-dt * 0.3));

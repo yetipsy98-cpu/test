@@ -103,7 +103,12 @@
   // 玩家先铺道路并划分用地，人口与岗位按 sandbox 专用增长曲线逐月进入可达地块。
   const sandboxGeo = Object.assign({}, MAPS.gz.geo, { file: null, roads: [], streets: '', rail: [], places: [], names: [], admin: [], count: {} });
   const sandboxData = Object.assign({}, MAPS.gz.data, {
-    city: '空白城市', regions: [], defaultRegion: { id: 'sandbox', name: '可规划用地', plan: 'res', open: 2026 },
+    city: '空白城市', briefing: {
+      lead: '从城际接入道路开始，规划第一片新区。',
+      modes: [['car', '铺路', '选起点和终点，查看草案费用后确认建设。'],
+              ['building', '划分新区', '沿路规划住宅、商业或工业地块，区域有需求时逐步开发。'],
+              ['bus', '开通公交', '沿连通道路标出站点与转弯点，再确认线路与车辆预算。']]
+    }, regions: [], defaultRegion: { id: 'sandbox', name: '可规划用地', plan: 'res', open: 2026 },
     centers: [], landmarks: [], events: [], roads: [], stations: [], journeys: [], history: [], places: [], initialNetwork: null,
     facilities: [
       { id: 'sandbox_gate_n', n: '北部城际接入点', t: 'rail', at: [MAPS.gz.cfg.W / 2, 8], ext: ['N', 2.5], gate: true, y0: [2026, 1], pax: [[2026, 0.08], [2030, 0.18], [2040, 0.35]] },

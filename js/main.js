@@ -164,7 +164,7 @@
       ui.doAutosave();
       // 开局简报：这座城市当时的交通格局（东京为接管银座线）；关闭后打开任务面板
       const tip = function () { ui.toast('游戏已暂停：先规划线路，再按' + (CM.Keys.hint('pause') ? ' ' + CM.Keys.hint('pause') + ' 或' : '') + ' ▶ 开始。', 'info', { label: '怎么玩？', fn: function () { ui.openPage('guide', 'start', { root: true }); } }); ui.openPage('tasks', null, { root: true }); };
-      if (CM.DATA.briefing && ui.showBriefing) ui.showBriefing(tip); else tip();
+      if (CM.DATA.briefing && ui.showBriefing) ui.showBriefing(g.emptySandbox ? () => tools.setTool('road') : tip); else tip();
     } else {
       ui.markSaved(g, Date.now());
       ui.toast('存档已载入（' + g.clock.y + '年' + g.clock.m + '月），' + (CM.Keys.hint('pause') ? '按 ' + CM.Keys.hint('pause') + ' 继续' : '点 ▶ 继续'), 'good');
@@ -204,7 +204,7 @@
   }
   function runLoad(mapId, message, makeGen, isNew, what) {
     if (loading) return;   // 包括尚未开始的延时任务，防止快速重复点击启动两次载入
-    if (!R.use3D() && CM.Settings.get('mapView') !== '2d') { R.suspendScene(null, () => runLoad(mapId, message, makeGen, isNew, what)); return; }
+    if (CM.Settings.get('mapView') !== '2d' && !R.use3D()) { R.suspendScene(null, () => runLoad(mapId, message, makeGen, isNew, what)); return; }
     mapId = CM.MAPS[mapId] ? mapId : 'gz';
     const prev = CM.game;
     const job = loading = { gen: null, timer: null, waitAt: null, reported: -1, reportedLabel: null, mapId: CM.mapId, prevRetired: prev && prev.model && prev.model.retired };

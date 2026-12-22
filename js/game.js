@@ -931,6 +931,11 @@
     d.transportUndo.push(snap); if (d.transportUndo.length > 120) d.transportUndo.shift(); d.transportRedo = [];
     d.ver++; d.evalVer = -1; this.invalidatePrediction(); this.emit('draft'); return result || {};
   };
+  Game.prototype.roadEstimate = function (km, cls, level) {
+    const rates = [0, 0.08, 0.12, 0.18, 0.28];
+    const price = CFG.cost.trackPerKm[level === 'bridge' ? 'elevated' : level];
+    return km * price * (rates[cls] || rates[2]) * M.costIndex(this.clock.y) * (level === 'bridge' ? 1.75 : 1);
+  };
   Game.prototype.stageSandboxRoad = function (a, b, cls, toll, level) {
     if (!this.emptySandbox || !Array.isArray(a) || !Array.isArray(b)) return { error: '道路只能加入空白建城草案' };
     const c0 = this.city, roadLevel = ['surface', 'underground', 'elevated', 'bridge'].includes(level) ? level : 'surface';
@@ -1025,13 +1030,12 @@
     if (d.evalVer !== d.ver || d.evalFleetVer !== fleetVer || d.evalYear !== this.clock.y) {
       d.eval = M.evaluate(d.net, this.net, this.city, this.clock.y);
       if (CM.Fleet && this.fleet) CM.Fleet.draftExtra(this, d.eval);   // 随线配车（v2.5）：新线与延长后补足最低服务所需列车，费用计入建设
-      const ev = d.eval, ci = CM.Metro.costIndex(this.clock.y), classK = { 1: 0.08, 2: 0.12, 3: 0.18, 4: 0.28 };
+      const ev = d.eval, ci = CM.Metro.costIndex(this.clock.y);
       let transportCost = 0, transportCount = 0;
       for (const road of (d.roads || []).slice(d.roadBaseCount || 0)) {
         const km = U.dist(road.a[0], road.a[1], road.b[0], road.b[1]) * CFG.CELL_M / 1000;
-        const levelKey = road.level === 'bridge' ? 'elevated' : (road.level || 'surface'), bridgeFactor = road.level === 'bridge' ? 1.75 : 1;
-        const amount = km * (CFG.cost.trackPerKm[levelKey] || CFG.cost.trackPerKm.surface) * (classK[road.cls] || classK[2]) * ci * bridgeFactor;
-        if (amount > 0) { ev.items.push({ kind: 'construction', label: '道路建设 · ' + ({ surface: '地面', underground: '地下', elevated: '高架', bridge: '桥梁（含接岸缓坡与桥墩）' }[road.level || 'surface']) + ' · ' + U.fmtKm(km) + (road.toll > 0 ? ' · 收费道路' : ''), amount: amount, ref: road.id }); ev.byKind.construction += amount; ev.total += amount; transportCost += amount; transportCount++; }
+        const amount = this.roadEstimate(km, road.cls, road.level || 'surface');
+        if (amount > 0) { ev.items.push({ kind: 'construction', label: '道路建设 · ' + ({ surface: '地面', underground: '地下', elevated: '高架', bridge: '桥梁（含接岸缓坡与桥墩）' }[road.level || 'surface']) + ' · ' + U.fmtKm(km * 1000) + (road.toll > 0 ? ' · 收费道路' : ''), amount: amount, ref: road.id }); ev.byKind.construction += amount; ev.total += amount; transportCost += amount; transportCount++; }
       }
       for (const route of (d.busRoutes || []).slice(d.busBaseCount || 0)) {
         let m = 0; for (let i = 1; i < route.pts.length; i++) m += Math.hypot(route.pts[i][0] - route.pts[i - 1][0], route.pts[i][1] - route.pts[i - 1][1]) * CFG.CELL_M;
@@ -1420,6 +1424,7 @@
       tasks: this.tasks.serialize(),
       corp: this.corp || undefined,   // 地铁公司的政府合同：招标、履约中与已结束的合同、履约信誉（v2.5）
       fleet: this.fleet || undefined,
+      sandboxFunds: this.emptySandbox ? this.sandboxFunds : undefined,
       busRoutes: this.busRoutes || undefined,   // 车队：列车（车型、编组、购置年月与价格、配属线路与交路）与各线运营模式（v2.5）
       opsNote: this.opsNote || undefined,   // 地铁芯的过载提醒：持续月数与静默期（v2.5）
       events: this.events.slice(-300),
@@ -1479,6 +1484,7 @@
       g.noTasks = !!s.noTasks && g.mode === 'free';
       dateLegacyLinks(s);
       g.net = s.net;
+      if (g.emptySandbox) g.sandboxFunds = Number.isFinite(s.sandboxFunds) ? Math.max(0, s.sandboxFunds) : (CFG.economy.startFunds || 300000);
       g.busRoutes = Array.isArray(s.busRoutes) ? s.busRoutes.filter(r => r && Array.isArray(r.pts) && Array.isArray(r.stops)) : [];
       g.tasks = CM.Tasks.restore(s.tasks);
       M.pruneLinks(g.net);
@@ -1499,7 +1505,7 @@
       const repairedLedger = g.econ.cur !== s.econ.cur;
       if (s.mapUpgrade?.guangfoSource) g.econ.restoreOpeningGrant(g.clock);
       if (CM.Guangfo) CM.Guangfo.seed(g.econ, s.econ.cityAccounts, s.mapUpgrade?.guangfoSource);
-      const reuseTraffic = !upgrade && !rulesUpgrade && !airportOpened && !s.__mapMigratedFrom && !s.mapUpgrade;
+      const reuseTraffic = (!g.emptySandbox || Number.isFinite(s.sandboxFunds)) && !upgrade && !rulesUpgrade && !airportOpened && !s.__mapMigratedFrom && !s.mapUpgrade;
       const warm = reuseTraffic && CM.TrafficCache?.guard && CM.SIM_STAMP && s.trafficWarm?.stamp === CM.SIM_STAMP ? s.trafficWarm : null;
       // 建城和上一次交通刷新之间可能已有拆迁，先恢复求解使用的小区输入。
       function* initModel(state) {

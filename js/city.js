@@ -38,10 +38,12 @@
     if (!this.emptySandbox || !['hosp', 'stadium', 'uni', 'shop', 'park', 'busdepot', 'busterminal', 'metrodepot', 'tollgate'].includes(type)) return { ok: false, reason: '这种设施只能放在空白建城模式' };
     const c = this.cellAt(x, y); if (c < 0 || this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER || this.lu[c] === LU.HILL) return { ok: false, reason: '设施需要放在可建设的陆地上' };
     const roadIndex = type === 'tollgate' ? this.pickSandboxRoad(x, y, 0.9) : -1;
-    if (type === 'tollgate' && roadIndex < 0) return { ok: false, reason: '收费站必须放在已规划道路上' };
+    if (type === 'tollgate' && roadIndex < 0) return { ok: false, reason: '收费站必须放在已建道路上' };
     const names = { hosp: '医院', stadium: '体育场', uni: '大学', shop: '商业中心', park: '大型公园', busdepot: '公交车场', busterminal: '巴士总站', metrodepot: '地铁车辆基地', tollgate: '道路收费站' }, id = 'sandbox_fac_' + Date.now().toString(36) + '_' + (this.planFacVer + 1);
     const road = roadIndex >= 0 ? this.sandboxRoads[roadIndex] : null;
+    if (road && !road.id) road.id = 'road_' + id;
     this.planFac ||= []; this.planFac.push({ id: id, n: names[type], t: type, at: [x, y], y0: [CM.game?.clock?.y || CFG.START.y, CM.game?.clock?.m || 1], plan: 'player', roadId: road ? road.id : null, tollRate: type === 'tollgate' ? 1 : 0, noModel: type === 'tollgate' });
+    if (type === 'tollgate') { this.updateStreets(); this.buildGraphs(); }
     this.planFacVer = (this.planFacVer || 0) + 1; this.version++; return { ok: true, name: names[type], roadId: road ? road.id : null };
   };
   City.prototype.setSandboxToll = function (id, rate) {
@@ -181,7 +183,7 @@
       const sp = new Float64Array(SC.length), sj = new Float64Array(SC.length);
       for (let c = 0; c < N; c++) { sp[JS[c]] += this.pop[c]; sj[JS[c]] += this.jobs[c]; }
       for (let c = 0; c < N; c++) { const k = JS[c]; this.pop[c] *= sp[k] > 0 ? SC[k].pop / sp[k] : 0; this.jobs[c] *= sj[k] > 0 ? SC[k].jobs / sj[k] : 0; }
-    } else for (let c = 0; c < N; c++) { this.pop[c] *= tP / sumP; this.jobs[c] *= tJ / sumJ; }
+    } else for (let c = 0; c < N; c++) { this.pop[c] *= sumP > 0 ? tP / sumP : 0; this.jobs[c] *= sumJ > 0 ? tJ / sumJ : 0; }
     this.capDensity(startYear, JS);
     for (let c = 0; c < N; c++) this.bh[c] = this.heightFor(c, startYear);
     yield;
@@ -198,7 +200,7 @@
     this.eArt = new Uint8Array(nTot);   // 规划道路等级
     this.eName = new Uint16Array(nTot);
     this.eCls = new Uint8Array(nTot);   // 最终等级
-    this.eToll = new Float32Array(nTot); // 玩家收费道路：每车每公里
+    this.eToll = new Float32Array(nTot); // 收费站：每车每次通行费
     this.eBlock = new Uint8Array(nTot); // 跨水
     for (let e = 0; e < nTot; e++) { this.eBlock[e] = this.edgeBlock(e); if ((e & 16383) === 16383) yield; }
     this.buildRoadGroups();
@@ -1767,41 +1769,32 @@
     this.version++; this.updateStreets(); this.buildGraphs(); return { ok: true };
   };
   City.prototype.applySandboxRoads = function () {
-    const W = this.W, H = this.H, VW = this.VW, cls = this.eCls, block = this.eBlock;
     this.eToll.fill(0);
-    for (const r of this.sandboxRoads || []) {
-      const a = r.a, b = r.b, n = Math.max(2, Math.ceil(U.dist(a[0], a[1], b[0], b[1]) * 8));
-      for (let k = 0; k <= n; k++) {
-        const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
-        const hi = U.clamp(Math.round(y), 0, H), hx = U.clamp(Math.floor(x), 0, W - 1);
-        const vi = U.clamp(Math.round(x), 0, W), vy = U.clamp(Math.floor(y), 0, H - 1);
-        const he = this.eOff[0] + hi * W + hx, ve = this.eOff[1] + vy * VW + vi;
-        const hd = Math.hypot(x - (hx + 0.5), y - hi), vd = Math.hypot(x - vi, y - (vy + 0.5));
-        const e = hd <= vd ? he : ve;
-        const roadCls = Math.max(2, r.cls); // 玩家建的支路也允许汽车和公交通行
-        const cell = this.cellAt(x, y), bridgeWater = r.level === 'bridge' && cell >= 0 && (this.landFrac[cell] < 0.5 || this.lu[cell] === LU.WATER);
-        if (block[e] && !bridgeWater) continue;
-        if (bridgeWater) block[e] = 0;
-        if (cls[e] < roadCls) cls[e] = roadCls;
-        const edgeToll = 0; // 道路本身不收费；收费只由收费站设置
+    this.sandboxTravelEdges = new Set();
+    this.sandboxVertices = new Set();
+    for (const road of this.sandboxRoads || []) {
+      const x0 = Math.round(road.a[0]), y0 = Math.round(road.a[1]);
+      const dx = Math.round(road.b[0]) - x0, dy = Math.round(road.b[1]) - y0;
+      const steps = Math.max(Math.abs(dx), Math.abs(dy));
+      const gates = (this.planFac || []).filter(f => f.t === 'tollgate' && f.roadId && f.roadId === road.id);
+      const nearest = gates.map(() => ({ edge: -1, distance: Infinity }));
+      let x = x0, y = y0;
+      for (let i = 1; i <= steps; i++) {
+        const nx = Math.round(x0 + dx * i / steps), ny = Math.round(y0 + dy * i / steps);
+        const edge = this.edgeBetween(x, y, nx, ny);
+        this.eCls[edge] = Math.max(this.eCls[edge], road.cls, 2);
+        this.sandboxTravelEdges.add(edge);
+        this.sandboxVertices.add(y * this.VW + x);
+        this.sandboxVertices.add(ny * this.VW + nx);
+        gates.forEach((gate, j) => {
+          const d = Math.hypot((nx + x) / 2 - gate.at[0], (ny + y) / 2 - gate.at[1]);
+          if (d < nearest[j].distance) nearest[j] = { distance: d, edge };
+        });
+        x = nx; y = ny;
       }
-    }
-    // 只在收费站所在的道路边记录一次固定通行费；无收费站的道路不收费。
-    for (const gate of this.planFac || []) {
-      if (gate.t !== 'tollgate' || !(gate.tollRate > 0)) continue;
-      const road = (this.sandboxRoads || []).find(function (r) { return r.id === gate.roadId; });
-      if (!road) continue;
-      const a = road.a, b = road.b, n = Math.max(2, Math.ceil(U.dist(a[0], a[1], b[0], b[1]) * 8));
-      let bestEdge = -1, bestDist = Infinity;
-      for (let k = 0; k <= n; k++) {
-        const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
-        const hi = U.clamp(Math.round(y), 0, H), hx = U.clamp(Math.floor(x), 0, W - 1), vi = U.clamp(Math.round(x), 0, W), vy = U.clamp(Math.floor(y), 0, H - 1);
-        const he = this.eOff[0] + hi * W + hx, ve = this.eOff[1] + vy * VW + vi;
-        const hd = Math.hypot(x - (hx + 0.5), y - hi), vd = Math.hypot(x - vi, y - (vy + 0.5)), edge = hd <= vd ? he : ve;
-        const d = U.dist(x, y, gate.at[0], gate.at[1]);
-        if (!block[edge] && d < bestDist) { bestDist = d; bestEdge = edge; }
-      }
-      if (bestEdge >= 0) this.eToll[bestEdge] = gate.tollRate;
+      gates.forEach((gate, j) => {
+        if (nearest[j].edge >= 0) this.eToll[nearest[j].edge] += gate.tollRate;
+      });
     }
     this.syncSandboxRoadVisuals();
   };
@@ -1876,6 +1869,7 @@
       for (let v = 0; v < V; v++) { const i = v % VW, j = (v / VW) | 0; offV[v] = offCell(i - 1, j - 1) && offCell(i, j - 1) && offCell(i - 1, j) && offCell(i, j) ? 1 : 0; }
     }
     const carOn = function (e, c) {
+      if (this.sandboxTravelEdges?.has(e)) return true;
       if (!(c >= 2 && this.eBlock[e] !== 2 && !(c < 3 && (this.eBlock[e] || eRail[e] === 2)))) return false;
       if (offV) { const uv = this.edgeVerts(e); if (offV[uv[0]] && offV[uv[1]]) return false; }
       return true;
@@ -1905,6 +1899,7 @@
       cEdge[cStart[uv[1]] + cf[uv[1]]++] = e;
     }
     const forced = new Uint8Array(V);
+    for (const v of this.sandboxVertices || []) forced[v] = 1;
     for (let v = 0; v < V; v++) {
       const d = cDeg[v];
       if (d === 0) continue;
@@ -1960,7 +1955,7 @@
         const nxt = uv[0] === cur ? uv[1] : uv[0];
         const edgeM = U.dist(vx[cur], vy[cur], vx[nxt], vy[nxt]) * CM_;
         lenM += edgeM + detOf(e, self.eCls[e]);
-        tollCost += (self.eToll[e] || 0) * edgeM / 1000;
+        tollCost += self.eToll[e] || 0;
         if (self.eBlock[e]) bridge = 1;
         verts.push(nxt);
         if (signalNodes.has(nxt)) signalDelay += 0.42;   // 信号灯红灯与起步损失，按一个周期均值折算成分钟
@@ -2651,6 +2646,11 @@
     const chk = function (a, n) { if (a.length !== n) throw new Error('城市数据尺寸不符'); return a; };
     this.planDistrict = s.planDistrict ? chk(U.unpackTyped(s.planDistrict), N) : new Uint16Array(N);
     this.pop = chk(U.unpackTyped(s.pop), N); this.jobs = chk(U.unpackTyped(s.jobs), N); this.bh = chk(U.unpackTyped(s.bh), N);
+    if (this.emptySandbox) for (let c = 0; c < N; c++) {
+      if (!Number.isFinite(this.jobs[c])) this.jobs[c] = 0;
+      if (!Number.isFinite(this.pop[c])) this.pop[c] = 0;
+      if (!Number.isFinite(this.bh[c])) this.bh[c] = this.heightFor(c, year);
+    }
     this.taken = chk(U.unpackTyped(s.taken), N); this.lu = chk(U.unpackTyped(s.lu), N); this.street = chk(U.unpackTyped(s.street), N);
     for (const r of this.sandboxRoads) { if (!Array.isArray(r.cells)) { const n = Math.max(2, Math.ceil(U.dist(r.a[0], r.a[1], r.b[0], r.b[1]) * 8)), cells = new Set(); for (let k = 0; k <= n; k++) { const t = k / n, cc = this.cellAt(r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t); if (cc >= 0) cells.add(cc); } r.cells = Array.from(cells); for (const cc of cells) if (!Object.hasOwn(this.sandboxRoadStreetBase, cc)) this.sandboxRoadStreetBase[cc] = 0; } }
     this.urbanYear = chk(U.unpackTyped(s.urbanYear), N);

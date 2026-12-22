@@ -818,7 +818,8 @@
     rg.arc.setAttribute('stroke-dashoffset', String(rg.C * (1 - frac)));
     const night = g.clock.minute < 360 || g.clock.minute >= 1140;
     if (night !== rg.night) { rg.night = night; rg.ico.innerHTML = night ? I.moon : I.sun; rg.el.classList.toggle('night', night); }
-    if (g.econ.isFree()) setH(c.money.v, '∞ <small>自由建造</small>');
+    if (g.emptySandbox) setH(c.money.v, U.fmtMoney(g.sandboxFunds) + ' <small>建设预算</small>');
+    else if (g.econ.isFree()) setH(c.money.v, '∞ <small>自由建造</small>');
     else {
       const f = g.econ.funds;
       if (this._funds != null && Math.abs(f - this._funds) >= 300) this.moneyFloat(f - this._funds);
@@ -1419,7 +1420,7 @@
     const colorLine = T.chain && net.lines[T.lineChoice];
     const lineColor = colorLine ? colorLine.color : T.nextLineColor(true);
     const nMulti = this.multi ? this.multi.stations.size + this.multi.segs.size : 0;
-    const key = [T.tool, gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, T.linePurpose, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.zoneDistrictId, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
+    const key = [T.tool, gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, T.linePurpose, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.zoneDistrictId, T.tool === 'zone' ? g.clock.m : 0, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busType, T.busDepot, T.busTerminal, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
     if (key === this._toKey && !el.classList.contains('hidden')) return;
     const sameStep = el.dataset.tool === T.tool && el.dataset.chain === String(T.chain || '');
     const scrollTop = sameStep && !el.classList.contains('hidden') ? el.scrollTop : 0;
@@ -1500,9 +1501,11 @@
       el.append(hint('car', T.roadStart ? '起点已标出：再点终点加入草案；继续点可逐段延伸，按“结束道路”收尾。' : '先选道路层级，再点陆地起点与终点；普通路不能跨水，桥梁自动抬升桥面并校验两岸缓坡。'),
         grp('道路等级', segc(T.roadClass, [[1, '支路', '通行能力较低'], [2, '次干道', '城市普通道路'], [3, '主干道', '通行能力较高'], [4, '快速路', '快速道路等级']], function (v) { T.roadClass = v; })),
         grp('道路层级', segc(T.roadLevel, [['surface', '地面'], ['underground', '地下'], ['bridge', '桥梁', '跨水路段：自动抬升桥面、生成桥墩，并校验两岸缓坡'], ['elevated', '高架']], function (v) { T.roadLevel = v; })),
-        h('div', { class: 'note' }, '道路通行默认免费，修建仍需施工费；桥梁需跨水，两端各预留至少 2.5 格缓坡，桥墩自动布置。收费时另建收费站。'),
-        h('div', { class: 'note' }, '交通草案施工估价：' + U.fmtMoney(transportEstimate) + ' · 确认建设时扣款；道路本身免费，收费需另建收费站。'),
-        h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '8px' } }, h('button', { class: 'btn sm ghost', onclick: function () { T.roadStart = null; self.renderToolOpts(); self.toast('当前道路已结束', 'info'); } }, '结束道路'), h('button', { class: 'btn sm ghost', onclick: function () { T.roadStart = null; self.renderToolOpts(); self.toast('起点已取消', 'info'); } }, '取消起点')));
+        T.roadLevel === 'bridge' ? h('div', { class: 'note' }, '两端各留 2.5 格陆地作引坡，桥墩随桥面预览。') : h('div', { class: 'note' }, '车辆经过收费站才付费。'),
+        h('div', { class: 'note' }, '本次交通草案 ' + U.fmtMoney(transportEstimate) + ' · 确认建设后扣款'),
+        h('button', { class: 'btn sm ghost', disabled: !T.roadStart, onclick: function () {
+          T.roadStart = null; self.renderToolOpts();
+        } }, '结束道路'));
     } else if (T.tool === 'facility') {
       el.append(hint('building', '选择医院、体育场、大学、商业中心或大型公园，再点击可建设的陆地。设施会成为城市目的地。', '选择公共设施后点陆地放置'),
         grp('设施类型', segc(T.facilityType, [['hosp', '医院'], ['stadium', '体育场'], ['uni', '大学'], ['shop', '商业中心'], ['park', '大型公园'], ['busdepot', '公交车场', '设置公交车辆停放与始发设施'], ['busterminal', '巴士总站', '设置公交终到与换乘枢纽'], ['metrodepot', '地铁车辆基地', '车辆停放与非运营联络线的起终点'], ['tollgate', '道路收费站', '建在道路上，之后选中设置每次通行费']], function (v) { T.facilityType = v; })));
@@ -1518,7 +1521,7 @@
         [CM.LU.MIX, '混合功能', '住宅与就业混合发展'],
         [CM.LU.PARK, '公园绿地', '设为不可开发的公共绿地']
       ];
-      const demand = g.city.planDemand(g.clock.y), districts = g.city.planDistricts || [];
+      const demand = g.city.planDemand(g.clock.y + (g.clock.m - 1) / 12), districts = g.city.planDistricts || [];
       const activeDistrict = districts.find(function (d) { return d.id === T.zoneDistrictId; });
       const nameInput = h('input', { type: 'text', value: T.zoneName || '', maxlength: 24, placeholder: '输入新区名称', 'aria-label': '新区名称',
         style: { minWidth: '130px', flex: '1', padding: '7px 10px', border: '1px solid rgba(60,90,120,.22)', borderRadius: '9px', background: 'rgba(255,255,255,.82)' },

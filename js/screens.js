@@ -260,7 +260,7 @@
         const desc = h('small'), yv = h('b', { class: 'fo-year' });
         const show = function () {
           yv.textContent = String(fo.year);
-          desc.textContent = '资金不限 · ' + fo.year + ' 年起' + (mp.kind === 'sandbox' ? ' · ' + ({ small: '小地图', medium: '中地图', large: '大地图' }[fo.size] || '中地图') : '') + (fo.unlock ? ' · 全图解锁' : '') + (fo.noTasks ? ' · 关闭任务' : '');
+          desc.textContent = (mp.kind === 'sandbox' ? '建设预算 ' + U.fmtMoney(mp.cfg.economy.startFunds || 300000, 0, mp.cfg.money) : '资金不限') + ' · ' + fo.year + ' 年起' + (mp.kind === 'sandbox' ? ' · ' + ({ small: '小地图', medium: '中地图', large: '大地图' }[fo.size] || '中地图') : '') + (fo.unlock ? ' · 全图解锁' : '') + (fo.noTasks ? ' · 关闭任务' : '');
           if (CM.I18n) CM.I18n.localize(desc);
         };
         const slider = h('input', { type: 'range', min: y0, max: hEnd, step: 1, value: fo.year, 'aria-label': '起始年份', oninput: function () { fo.year = +slider.value; show(); } });
@@ -326,7 +326,7 @@
           h('div', { class: 'ms2-tagline' }, mp.tagline || mp.sub),
           h('div', { class: 'msel-chips' }, levelEl(mp.difficulty || 2), (mp.tags || []).map(function (t) { return h('span', { class: 'tag glass-tag' }, t); }))),
         h('div', { class: 'ms2-facts' }, fl.map(function (f) { return h('div', null, h('span', null, f[0]), h('b', { title: f[1] }, f[1])); })));
-      const feats = h('div', { class: 'ms2-feats' }, (CM.Traits.cards(mp).concat(mp.features || []).slice(0, 4)).map(function (f, k) {
+      const feats = h('div', { class: 'ms2-feats' }, ((mp.kind === 'sandbox' ? [] : CM.Traits.cards(mp)).concat(mp.features || []).slice(0, 4)).map(function (f, k) {
         return h('div', { class: 'ms2-feat', style: { animationDelay: (0.04 * k) + 's' } }, h('span', { class: 'badge ' + ['b-blue', 'b-teal', 'b-orange', 'b-violet'][k % 4] }, ic(f[0], 15)), h('div', null, h('b', null, f[1]), h('small', null, f[2])));
       }));
       // 大事年表：开局 + 关键历史节点，按历史阶段（与游戏内阶段同色）分组；没有大事的阶段补一个「阶段开始」节点
@@ -451,7 +451,7 @@
     const free = g.econ.isFree();
     parts.push(h('div', { class: 'msel-facts brief-facts' },
       h('div', null, h('span', null, '模式'), h('b', null, free ? '自由建造' : '经营挑战')),
-      h('div', null, h('span', null, free ? '资金' : '可用资金'), h('b', null, free ? '不限' : U.fmtMoney(g.econ.funds))),
+      h('div', null, h('span', null, free ? '资金' : '可用资金'), h('b', null, g.emptySandbox ? U.fmtMoney(g.sandboxFunds) : free ? '不限' : U.fmtMoney(g.econ.funds))),
       h('div', null, h('span', null, '人口'), h('b', null, U.fmtPeople(tot.pop))),
       h('div', null, h('span', null, '已开放区域'), h('b', null, open + ' / ' + regs)),
       h('div', null, h('span', null, '票价'), h('b', null, UI.fareText(g.econ.fare).replace('/次', ''))),

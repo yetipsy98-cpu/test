@@ -949,13 +949,13 @@
         if (!g.econ.isFree()) { ui.toast('道路自由建造目前只在沙盒模式开放', 'info'); break; }
         const c = g.city.cellAt(w.x, w.y); let p = [w.x, w.y];
         if (c < 0 || g.city.landFrac[c] < 0.5 || g.city.lu[c] === CM.LU.WATER) { ui.toast('道路必须建在陆地上', 'info'); break; }
-        p = snapRoadPoint(g, p, true);
+        p = snapRoadPoint(g, p);
         if (!this.roadStart) { this.roadStart = p; ui.renderToolOpts(); ui.toast('起点已选，再点终点修路', 'info'); break; }
         const result = g.stageSandboxRoad(this.roadStart, p, this.roadClass, this.roadToll, this.roadLevel);
-        if (result.error) { ui.toast(result.error, 'info'); this.roadStart = null; ui.renderToolOpts(); break; }
+        if (result.error) { ui.toast(result.error, 'info'); ui.renderToolOpts(); break; }
         this.roadStart = p;
         sfx('place'); ui.renderToolOpts(); ui.renderDraftbar();
-        ui.toast('道路已加入建设草案' + (this.roadToll > 0 ? ' · 收费 ' + this.roadToll + '/公里' : ' · 免费通行') + '，确认草案后施工', 'good');
+        ui.toast('本段已加入草案，可继续接路或确认建设', 'good');
         break;
       }
       case 'signal': {
@@ -1609,20 +1609,8 @@
     this.tagPrev = this.tagRect; this.tagRect = null;
     const g = this.game(); if (!g) return;
     const net = this.net();
-    const drawRoad = (road, color, width, dash, piers) => {
-      const len = Math.hypot(road.b[0] - road.a[0], road.b[1] - road.a[1]), steps = Math.max(2, Math.ceil(len * 3));
-      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps, x = road.a[0] + (road.b[0] - road.a[0]) * t, y = road.a[1] + (road.b[1] - road.a[1]) * t;
-        const h = road.level === 'elevated' ? .12 : road.level === 'underground' ? -.04 : road.level === 'bridge' ? Math.max(0, Math.min(road.bridgeRise || .06, len * t / (road.bridgeRamp || 2.5) * (road.bridgeRise || .06), (len - len * t) / (road.bridgeRamp || 2.5) * (road.bridgeRise || .06))) : 0;
-        const p = R.P(x, y, h); if (!i) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-      }
-      if (road.level === 'bridge' && piers) { ctx.strokeStyle = 'rgba(55,66,75,.75)'; ctx.lineWidth = 2; ctx.setLineDash([2, 6]); ctx.stroke(); ctx.beginPath(); }
-      ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = width + 4; ctx.setLineDash([]); ctx.stroke();
-      ctx.beginPath();
-      for (let i = 0; i <= steps; i++) { const t = i / steps, x = road.a[0] + (road.b[0] - road.a[0]) * t, y = road.a[1] + (road.b[1] - road.a[1]) * t; const h = road.level === 'elevated' ? .12 : road.level === 'underground' ? -.04 : road.level === 'bridge' ? Math.max(0, Math.min(road.bridgeRise || .06, len * t / (road.bridgeRamp || 2.5) * (road.bridgeRise || .06), (len - len * t) / (road.bridgeRamp || 2.5) * (road.bridgeRise || .06))) : 0; const p = R.P(x, y, h); if (!i) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); }
-      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.stroke(); ctx.restore();
-    };
+    const drawRoad = (road, color, width, dash, piers) =>
+      drawSandboxRoadStroke(ctx, R, g.city, road, color, width, dash, piers);
     if (this.tool === 'measure') this.drawMeasure(ctx, R);
     const cur = this.cursor;
     this.drawLockHover(ctx, R, performance.now());
@@ -1646,14 +1634,6 @@
     if (this.snapPt && CM.Grid && CM.Grid.snapOn() && (this.drag || this.tool === 'station' || this.tool === 'line')) CM.Grid.drawSnapMark(ctx, R, this.snapPt);
     // 空白建城的四侧城际口岸始终显示；车站吸附到这里后，可把地图外客流接进地铁网。
     if (g.emptySandbox && CM.Fac) for (const f of CM.Fac.list(g.city)) if (f.ext) { const portal = CM.Fac.portal(f); if (!portal) continue; const p = R.P(portal.x, portal.y, 0); ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1683d8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#1683d8'; ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.font = '600 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(22,131,216,.95)'; ctx.lineWidth = 3; ctx.strokeText('城际接入', p.x, p.y - 12); ctx.fillText('城际接入', p.x, p.y - 12); ctx.restore(); }
-        // 道路施工预览与选中起点提示；鼠标移动只投影与描线，不重建道路图，避免拖慢地图交互。
-    if (this.tool === 'road' && this.roadStart) {
-      const p0 = this.roadStart, preview = this.cursor && !this.cursorOut ? { a: p0, b: [this.cursor.x, this.cursor.y], level: this.roadLevel, bridgeRise: 0.06, bridgeRamp: 2.5 } : null;
-      const a = R.P(p0[0], p0[1], this.roadLevel === 'bridge' ? 0 : this.roadLevel === 'elevated' ? 0.12 : this.roadLevel === 'underground' ? -0.04 : 0);
-      if (preview) drawRoad(preview, this.roadLevel === 'bridge' ? '#22b8a8' : '#08a7df', 6, [8, 6], true);
-      ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = this.roadLevel === 'bridge' ? '#147d77' : '#087da8'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(a.x, a.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
-    }
     // 自建道路在主地图绘制层之外再画一遍，避免地面分层/后台缓存导致“修成了但看不见”。
     if (g.emptySandbox && g.city.sandboxRoads && g.city.sandboxRoads.length) for (const road of g.city.sandboxRoads) {
       const color = road.level === 'bridge' ? '#188b8b' : road.level === 'elevated' ? '#b66a20' : road.level === 'underground' ? '#7254a2' : road.toll > 0 ? '#b7791f' : '#46515d';
@@ -1693,27 +1673,20 @@
       for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) { const x = cx + dx, y = cy + dy, cell = city.cellAt(x + 0.5, y + 0.5); if (cell < 0 || city.landFrac[cell] < 0.5 || city.lu[cell] === CM.LU.WATER || city.lu[cell] === CM.LU.HILL) continue; const a = R.P(x, y, 0), b = R.P(x + 1, y, 0), d = R.P(x + 1, y + 1, 0), e = R.P(x, y + 1, 0); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(d.x, d.y); ctx.lineTo(e.x, e.y); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 0.8; ctx.stroke(); ctx.globalAlpha = 0.32; }
       ctx.restore();
     }
-    // 已加入草案的道路需持续留在地图上；施工前清楚区分虚线预览与已建道路。
-    if (this.tool === 'road' && g.draft && (g.draft.roads || []).length > (g.draft.roadBaseCount || 0)) {
-      const planned = g.draft.roads.slice(g.draft.roadBaseCount || 0);
-      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      for (const road of planned) {
-        const colors = ['#596579', '#657b96', '#d18b24', '#3c76d2', '#6655a8'];
-        drawRoad(road, road.level === 'bridge' ? '#22b8a8' : colors[road.cls] || colors[2], Math.max(5, Math.min(12, R.z * 0.4)), [12, 7], true);
+    if (this.tool === 'road' && cur && !this.cursorOut) {
+      const end = snapRoadPoint(g, [cur.x, cur.y]);
+      const start = this.roadStart;
+      const road = { a: start || end, b: end, level: this.roadLevel, cls: this.roadClass };
+      const tip = R.P(end[0], end[1], sandboxRoadHeight(road, 1));
+      if (start) {
+        drawRoad(road, '#168bb7', 5, [9, 6], true);
+        const origin = R.P(start[0], start[1], sandboxRoadHeight(road, 0));
+        const km = Math.hypot(start[0] - end[0], start[1] - end[1]) * CFG.CELL_M / 1000;
+        tag(ctx, (origin.x + tip.x) / 2, (origin.y + tip.y) / 2 - 16,
+          U.fmtKm(km * 1000) + ' · ' + U.fmtMoney(g.roadEstimate(km, road.cls, road.level)), '#235268');
       }
-      ctx.setLineDash([]); ctx.restore();
-    }
-    if (this.tool === 'road' && cur) {
-      const p0 = this.roadStart, previewPt = p0 ? snapRoadPoint(g, [cur.x, cur.y]) : [cur.x, cur.y], rh = this.roadLevel === 'elevated' ? 0.12 : this.roadLevel === 'underground' ? -0.04 : 0, q = R.P(previewPt[0], previewPt[1], rh);
-      ctx.save(); ctx.lineCap = 'round';
-      if (p0) { const a = R.P(p0[0], p0[1], rh), colors = ['#596579', '#657b96', '#d18b24', '#3c76d2', '#6655a8'], col = colors[this.roadClass] || colors[2];
-        ctx.strokeStyle = 'rgba(255,255,255,0.96)'; ctx.lineWidth = Math.max(8, Math.min(15, R.z * 0.48)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(q.x, q.y); ctx.stroke();
-        ctx.strokeStyle = col; ctx.lineWidth = Math.max(4, Math.min(10, R.z * 0.34)); ctx.setLineDash([10, 6]); ctx.lineDashOffset = -R.time * 18; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = '#fff'; ctx.strokeStyle = col; ctx.lineWidth = 2; for (const p of [a, q]) { ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-        const km = U.dist(p0[0], p0[1], previewPt[0], previewPt[1]) * CFG.CELL_M / 1000, classK = { 1: 0.08, 2: 0.12, 3: 0.18, 4: 0.28 }, estimate = km * (CFG.cost.trackPerKm[this.roadLevel] || CFG.cost.trackPerKm.surface) * (classK[this.roadClass] || classK[2]) * CM.Metro.costIndex(g.clock.y), label = km.toFixed(1) + ' km · 估价 ' + U.fmtMoney(estimate) + (this.roadToll ? ' · 收费 ' + this.roadToll + '/公里' : ' · 免费');
-        const mx = (a.x + q.x) / 2, my = (a.y + q.y) / 2; ctx.font = '600 12px system-ui'; const tw = ctx.measureText(label).width + 16; ctx.fillStyle = 'rgba(30,42,60,.92)'; if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(mx - tw / 2, my - 22, tw, 20, 10); ctx.fill(); } else ctx.fillRect(mx - tw / 2, my - 22, tw, 20); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, mx, my - 12);
-      } else { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#3c76d2'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-      ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.arc(tip.x, tip.y, 5, 0, 2 * Math.PI);
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#168bb7'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
     }
     if (this.tool === 'line' && this.chain && net.stations[this.chain] && cur && !this.platDrag) {
       const st = this.hover && this.hover.kind === 'station' ? net.stations[this.hover.id] : null;
@@ -1931,10 +1904,6 @@
       }
     }
   };
-})(window.CM);
-
-'use strict';
-(function (CM) {
   const Bus = {};
   CM.Bus = Bus;
 
@@ -1945,7 +1914,7 @@
     const roads = (draft.roads || []).slice(draft.roadBaseCount || 0);
     if (!roads.length) return city;
     const cached = sandboxPlanCache.get(g);
-    if (cached && cached.city === city && cached.ver === draft.ver) return cached.view;
+    if (cached && cached.city === city && cached.draft === draft && cached.ver === draft.ver) return cached.view;
     // 只在副本上应用草案道路并建图，草案预览不会提前改写正式城市或交通状态。
     const view = Object.create(Object.getPrototypeOf(city));
     for (const key of Object.keys(city)) {
@@ -1956,7 +1925,7 @@
     view.sandboxRoadStreetBase = Object.assign(Object.create(null), city.sandboxRoadStreetBase || {});
     for (const road of roads) view.addSandboxRoad(road.a, road.b, road.cls, road.toll, road.level);
     view.updateStreets(); view.buildGraphs();
-    sandboxPlanCache.set(g, { city: city, ver: draft.ver, view: view });
+    sandboxPlanCache.set(g, { city: city, draft: draft, ver: draft.ver, view: view });
     return view;
   }
   function nearestNode(city, x, y, maxDistance) {
@@ -1968,30 +1937,17 @@
     }
     return best;
   }
-  function snapRoadPoint(g, p, connectInterior) {
-    const city = planningCity(g);
-    if (!city || !city.car) return p;
-    const G = city.car, n = nearestNode(city, p[0], p[1], 0.9);
-    if (n >= 0) {
-      const v = G.nodeVert[n];
-      return [city.vx[v], city.vy[v]];
-    }
-    // Road clicks can join the middle of an existing segment; hover previews keep the lighter node-only scan.
-    if (connectInterior) {
-      let best = null, bd = 1.05;
-      for (let a = 0; a < G.nA; a++) {
-        const u = G.arcFrom[a], v = G.arcTo[a];
-        const p0 = G.nodeVert[u], p1 = G.nodeVert[v];
-        const ax = city.vx[p0], ay = city.vy[p0], dx = city.vx[p1] - ax, dy = city.vy[p1] - ay;
-        const len2 = dx * dx + dy * dy;
-        if (len2 < 1e-8) continue;
-        const t = U.clamp(((p[0] - ax) * dx + (p[1] - ay) * dy) / len2, 0, 1);
-        const x = ax + dx * t, y = ay + dy * t, d = Math.hypot(p[0] - x, p[1] - y);
-        if (d < bd) { bd = d; best = [x, y]; }
+  function snapRoadPoint(g, p) {
+    // The car graph uses grid vertices; clicks and previews must pick the same junction.
+    const roads = g.draft?.roads || g.city.sandboxRoads || [];
+    let best = null, distance = 0.85;
+    for (const road of roads) {
+      for (const end of [road.a, road.b]) {
+        const d = Math.hypot(end[0] - p[0], end[1] - p[1]);
+        if (d < distance) { best = end; distance = d; }
       }
-      if (best) return best;
     }
-    return p;
+    return best ? best.slice() : p.map(Math.round);
   }
   function sandboxRoadHeight(road, t) {
     if (road.level !== 'bridge') return road.level === 'elevated' ? 0.12 : road.level === 'underground' ? -0.04 : 0;
@@ -1999,7 +1955,8 @@
     return Math.max(0, Math.min(rise, d / ramp * rise, (len - d) / ramp * rise));
   }
   function drawSandboxRoadStroke(ctx, R, city, road, color, width, dash, piers) {
-    const len = Math.hypot(road.b[0] - road.a[0], road.b[1] - road.a[1]), steps = Math.max(2, Math.ceil(len * 3)), pts = [];
+    const len = Math.hypot(road.b[0] - road.a[0], road.b[1] - road.a[1]);
+    const steps = road.level === 'bridge' ? Math.max(2, Math.ceil(len * 3)) : 1, pts = [];
     for (let i = 0; i <= steps; i++) {
       const t = i / steps, x = road.a[0] + (road.b[0] - road.a[0]) * t, y = road.a[1] + (road.b[1] - road.a[1]) * t;
       pts.push(R.P(x, y, sandboxRoadHeight(road, t)));
@@ -2070,7 +2027,7 @@
     if (!pts) return { error: '站点之间没有连通道路，请先把道路接起来，并确认站点贴近道路' };
     if (pts.length < 2) return { error: '公交路线太短' };
     const plannedRoutes = stageOnly && g.draft ? g.draft.busRoutes : g.busRoutes || [], route = { id: 'bus_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '公交 ' + (plannedRoutes.length + 1) + '号线',
-      stops: stops.map(p => [p[0], p[1]]), waypoints: points.map(p => [p[0], p[1]]), pts: pts, buses: Math.max(1, Math.min(30, buses | 0)), interval: Math.max(2, Math.min(60, interval | 0)), fare: Math.max(0, Number(fare) || CFG.fareDefault.flat), busType: ['mini', 'standard', 'articulated'].includes(busType) ? busType : 'standard', depotType: depotType || 'local', terminalType: terminalType || 'local', depotStop: 0, terminalStop: stops.length - 1, servicePattern: 'out-and-back', stopFlags: stopFlags ? stopFlags.slice() : undefined };
+      stops: stops.map(p => [p[0], p[1]]), waypoints: points.map(p => [p[0], p[1]]), pts: pts, buses: Math.max(1, Math.min(30, buses | 0)), interval: Math.max(2, Math.min(60, interval | 0)), fare: Math.max(0, Number.isFinite(Number(fare)) ? Number(fare) : CFG.fareDefault.flat), busType: ['mini', 'standard', 'articulated'].includes(busType) ? busType : 'standard', depotType: depotType || 'local', terminalType: terminalType || 'local', depotStop: 0, terminalStop: stops.length - 1, servicePattern: 'out-and-back', stopFlags: stopFlags ? stopFlags.slice() : undefined };
     if (!stageOnly) { g.busRoutes ||= []; g.busRoutes.push(route); g.touch(); }
     return { route: route };
   };

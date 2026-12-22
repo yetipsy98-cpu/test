@@ -122,13 +122,13 @@
   <script src="js/data_qd.js"></script>
   <script src="js/terminals.js"></script>
   <script src="js/traits.js"></script>
-  <script src="js/maps.js?v=transport-system-20261222-8"></script>
+  <script src="js/maps.js?v=connected-roads-20261222-1"></script>
   <script src="js/juris.js"></script>
   <script src="js/eventfx.js"></script>
   <script src="js/data_eras.js"></script>
   <script src="js/facility.js?v=transport-system-20261222-8"></script>
   <script src="js/eras.js"></script>
-  <script src="js/city.js?v=bridge-road-20261222-2"></script>
+  <script src="js/city.js?v=connected-roads-20261222-1"></script>
   <script src="js/metro.js"></script>
   <script src="js/road-kernel.js"></script>
   <script src="js/sim.js?v=transport-system-20261222-8"></script>
@@ -139,7 +139,7 @@
   <script src="js/macro.js"></script>
   <script src="js/citylink.js"></script>
   <script src="js/simplan.js"></script>
-  <script src="js/game.js?v=bridge-road-20261222-2"></script>
+  <script src="js/game.js?v=connected-roads-20261222-1"></script>
   
   <script src="js/milestones.js"></script>
   <script src="js/sim-stamp.js"></script>
@@ -179,9 +179,9 @@
   <script src="js/grid.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/soundscape.js"></script>
-  <script src="js/tools.js?v=bridge-road-20261222-5"></script>
-  <script src="js/ui.js?v=bridge-road-20261222-5"></script>
-  <script src="js/screens.js?v=sandbox-20261222-8"></script>
+  <script src="js/tools.js?v=connected-roads-20261222-1"></script>
+  <script src="js/ui.js?v=connected-roads-20261222-1"></script>
+  <script src="js/screens.js?v=connected-roads-20261222-1"></script>
   <script src="js/sketch.js"></script>
   <script src="js/pages.js?v=transport-system-20261222-8"></script>
   <script src="js/corp.js"></script>
@@ -201,10 +201,10 @@
   <script src="js/follow.js"></script>
   <script src="js/tutorial.js"></script>
   <script src="js/quick.js"></script>
-  <script src="js/v22-ui.js"></script>
+  <script src="js/v22-ui.js?v=connected-roads-20261222-1"></script>
   <script src="js/menubg-data.js"></script>
   <script src="js/menubg.js"></script>
-  <script src="js/main.js?v=planning-20261222-3"></script>
+  <script src="js/main.js?v=connected-roads-20261222-1"></script>
   </template>
   <script>
   // 启动期间加载通用资源与当前主题的预览。完整地图由开局和读档按需加载。
@@ -326,9 +326,9 @@
         if (name === 'js/geo-index.js') {
           phase('正在加载城市资料和预览…','正在載入城市資料和預覽…','Loading cities and previews…');
           for (const pair of Object.values(CM.MAP_PREVIEWS)) warmImage(pair[theme], true);
-        } else if (name === 'js/maps.js') {
+        } else if (name === 'js/maps.js?v=connected-roads-20261222-1') {
           phase('正在加载模拟和渲染引擎…','正在載入模擬和繪圖引擎…','Loading simulation and graphics…');
-        } else if (name === 'js/ui.js') {
+        } else if (name === 'js/ui.js?v=connected-roads-20261222-1') {
           phase('正在加载游戏界面…','正在載入遊戲介面…','Loading interface…');
         }
         if (++next === urls.length) start(); else load(urls[next], false);
