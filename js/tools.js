@@ -950,10 +950,11 @@
         const c = g.city.cellAt(w.x, w.y), p = [w.x, w.y];
         if (c < 0 || g.city.landFrac[c] < 0.5 || g.city.lu[c] === CM.LU.WATER) { ui.toast('道路必须建在陆地上', 'info'); break; }
         if (!this.roadStart) { this.roadStart = p; ui.renderToolOpts(); ui.toast('起点已选，再点终点修路', 'info'); break; }
-        const result = g.city.addSandboxRoad(this.roadStart, p, this.roadClass, this.roadToll);
-        if (!result.ok) { ui.toast(result.reason, 'info'); this.roadStart = null; ui.renderToolOpts(); break; }
-        this.roadStart = p; g.city.updateStreets(); g.city.buildGraphs(); g._graphsDirty = true; g.touch();
-        sfx('place'); ui.renderToolOpts(); ui.toast('道路已建成' + (this.roadToll > 0 ? ' · 收费 ' + this.roadToll + '/公里' : ' · 免费'), 'good');
+        const result = g.stageSandboxRoad(this.roadStart, p, this.roadClass, this.roadToll);
+        if (result.error) { ui.toast(result.error, 'info'); this.roadStart = null; ui.renderToolOpts(); break; }
+        this.roadStart = p;
+        sfx('place'); ui.renderToolOpts(); ui.renderDraftbar();
+        ui.toast('道路已加入建设草案' + (this.roadToll > 0 ? ' · 收费 ' + this.roadToll + '/公里' : ' · 免费通行') + '，确认草案后施工', 'good');
         break;
       }
       case 'signal': {
