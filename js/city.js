@@ -16,7 +16,7 @@
     this.W = CFG.W; this.H = CFG.H; this.N = this.W * this.H;
     this.VW = this.W + 1; this.VH = this.H + 1; this.V = this.VW * this.VH;
     this.version = 0; this.roadVersion = 0; this.roadGrowthVersion = 0;
-    this.sandboxRoads = []; this.sandboxSignals = []; this.planFac = []; this.planFacVer = 0;
+    this.sandboxRoads = []; this.sandboxSignals = []; this.sandboxRoadStreetBase = Object.create(null); this.planFac = []; this.planFacVer = 0;
     this.lockVer = 0;        // 区域开放状态（可建设范围缓存，见 lockState）
     this.geoVer = 0;         // 线路几何依赖的城市数据（水面、铁路、地标、机场）：月度增长不变，线路几何不必每月重算
     this.dirty = new Set();
@@ -1693,10 +1693,30 @@
       if (c < 0 || this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER) return { ok: false, reason: '道路必须建在陆地上' };
     }
     this.sandboxRoads ||= [];
-    for (let k = 0; k <= samples; k++) { const t = k / samples, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, c = this.cellAt(x, y); if (c >= 0) this.street[c] = 1; }
-    this.sandboxRoads.push({ a: [a[0], a[1]], b: [b[0], b[1]], cls: cls, toll: Math.max(0, Number(tollRate) || 0) });
+    const cells = new Set();
+    for (let k = 0; k <= samples; k++) { const t = k / samples, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, c = this.cellAt(x, y); if (c >= 0) cells.add(c); }
+    for (const c of cells) { if (!Object.hasOwn(this.sandboxRoadStreetBase, c)) this.sandboxRoadStreetBase[c] = this.street[c] || 0; this.street[c] = 1; }
+    this.sandboxRoads.push({ a: [a[0], a[1]], b: [b[0], b[1]], cells: Array.from(cells), cls: cls, toll: Math.max(0, Number(tollRate) || 0) });
     this.version++; this.roadVersion++;
     return { ok: true };
+  };
+  City.prototype.pickSandboxRoad = function (x, y, tol) {
+    let best = -1, bd = tol == null ? 0.48 : tol;
+    (this.sandboxRoads || []).forEach(function (r, i) { const d = U.distToSeg(x, y, r.a[0], r.a[1], r.b[0], r.b[1]); if (d < bd) { bd = d; best = i; } });
+    return best;
+  };
+  City.prototype.updateSandboxRoad = function (i, patch) {
+    const r = this.sandboxRoads && this.sandboxRoads[i]; if (!r) return { ok: false };
+    if (patch.cls != null && [1, 2, 3, 4].includes(Number(patch.cls))) r.cls = Number(patch.cls);
+    if (patch.toll != null) r.toll = Math.max(0, Number(patch.toll) || 0);
+    this.version++; this.updateStreets(); this.buildGraphs(); return { ok: true };
+  };
+  City.prototype.removeSandboxRoad = function (i) {
+    if (!this.sandboxRoads || !this.sandboxRoads[i]) return { ok: false };
+    const [r] = this.sandboxRoads.splice(i, 1), cells = r.cells || (function () { const out = new Set(), n = Math.max(2, Math.ceil(U.dist(r.a[0], r.a[1], r.b[0], r.b[1]) * 8)); for (let k = 0; k <= n; k++) { const t = k / n, c = this.cellAt(r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t); if (c >= 0) out.add(c); } return Array.from(out); }).call(this);
+    const covered = new Set(); for (const q of this.sandboxRoads) for (const c of q.cells || []) covered.add(c);
+    for (const c of cells) if (!covered.has(c)) { this.street[c] = this.sandboxRoadStreetBase[c] || 0; delete this.sandboxRoadStreetBase[c]; }
+    this.version++; this.updateStreets(); this.buildGraphs(); return { ok: true };
   };
   City.prototype.applySandboxRoads = function () {
     const W = this.W, H = this.H, VW = this.VW, cls = this.eCls, block = this.eBlock;
@@ -2500,6 +2520,7 @@
       plan: U.packTyped(this.plan, 'u8'),
       sandboxRoads: this.sandboxRoads && this.sandboxRoads.length ? this.sandboxRoads : undefined,
       sandboxSignals: this.sandboxSignals && this.sandboxSignals.length ? this.sandboxSignals : undefined,
+      sandboxRoadStreetBase: this.sandboxRoadStreetBase && Object.keys(this.sandboxRoadStreetBase).length ? this.sandboxRoadStreetBase : undefined,
       planFac: this.planFac && this.planFac.length ? this.planFac : undefined,
       pop: U.packTyped(this.pop, 'f32'), jobs: U.packTyped(this.jobs, 'f32'), bh: U.packTyped(this.bh, 'f32'),
       taken: U.packTyped(this.taken, 'f32'), lu: U.packTyped(this.lu, 'u8'), street: U.packTyped(this.street, 'u8'),
@@ -2548,12 +2569,14 @@
   City.prototype.restoreGen = function* (s, year) {
     this.sandboxRoads = Array.isArray(s.sandboxRoads) ? s.sandboxRoads.filter(r => r && Array.isArray(r.a) && Array.isArray(r.b) && [1, 2, 3, 4].includes(r.cls)) : [];
     this.sandboxSignals = Array.isArray(s.sandboxSignals) ? s.sandboxSignals.filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) : [];
+    this.sandboxRoadStreetBase = Object.assign(Object.create(null), s.sandboxRoadStreetBase || {});
     this.planFac = Array.isArray(s.planFac) ? s.planFac.filter(f => f && typeof f.t === 'string' && Array.isArray(f.at)) : []; this.planFacVer = this.planFac.length;
     this.lockRuleOld = (s.lockRule || 1) < 3; this.lockVer++; this._lk = null;
     const N = this.N;
     const chk = function (a, n) { if (a.length !== n) throw new Error('城市数据尺寸不符'); return a; };
     this.pop = chk(U.unpackTyped(s.pop), N); this.jobs = chk(U.unpackTyped(s.jobs), N); this.bh = chk(U.unpackTyped(s.bh), N);
     this.taken = chk(U.unpackTyped(s.taken), N); this.lu = chk(U.unpackTyped(s.lu), N); this.street = chk(U.unpackTyped(s.street), N);
+    for (const r of this.sandboxRoads) { if (!Array.isArray(r.cells)) { const n = Math.max(2, Math.ceil(U.dist(r.a[0], r.a[1], r.b[0], r.b[1]) * 8)), cells = new Set(); for (let k = 0; k <= n; k++) { const t = k / n, cc = this.cellAt(r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t); if (cc >= 0) cells.add(cc); } r.cells = Array.from(cells); for (const cc of cells) if (!Object.hasOwn(this.sandboxRoadStreetBase, cc)) this.sandboxRoadStreetBase[cc] = 0; } }
     this.urbanYear = chk(U.unpackTyped(s.urbanYear), N);
     // 地图扩展迁移：新增范围的格按存档年份重新生成（见 maps.js CM.extentMigration），原有范围保持存档状态
     let fill = s.fillNew ? chk(U.unpackTyped(s.fillNew), N) : null;
