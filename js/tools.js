@@ -9,7 +9,7 @@
     this.R = R; this.ui = ui;
     this.tool = 'select';
     this.zoneType = CM.LU.RES; this.zoneBrush = 1;
-    this.roadClass = 2; this.roadToll = 0; this.roadLevel = 'surface'; this.roadStart = null; this.facilityType = 'hosp'; this.busDraft = []; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2; this.busType = 'standard'; this.busDepot = 'local'; this.busTerminal = 'local';
+    this.roadClass = 2; this.roadToll = 0; this.roadLevel = 'surface'; this.roadStart = null; this.facilityType = 'hosp'; this.busDraft = []; this.busStopFlags = []; this.busPointMode = 'stop'; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2; this.busType = 'standard'; this.busDepot = 'local'; this.busTerminal = 'local';
     this.buildType = 'underground'; this.stationSize = 'M'; this.platLen = 'M'; this.platForm = null;
     this.stationMode = 'station'; this.linkFrom = null; this.linkWidth = 'std';   // 建站工具：建车站或修换乘通道（v3.7）
     this.lineChoice = 'new';
@@ -32,7 +32,7 @@
     this.tool = t;
     this.pointMode = '';
     this.chain = null; this.bends = []; this.drag = null; this.hint = null; this.hover = null; this.lineLock = false; this.snapPt = null; this.lastSeg = null; this.meas = { pts: [], done: false };
-    this.linkFrom = null; this.platDir = null; this.roadStart = null; if (t !== 'bus') { this.busDraft = []; this.busPreview = null; } if (t !== 'station') this.stationMode = 'station';
+    this.linkFrom = null; this.platDir = null; this.roadStart = null; if (t !== 'bus') { this.busDraft = []; this.busStopFlags = []; this.busPreview = null; } if (t !== 'station') this.stationMode = 'station';
     this.ui.setTooltip(null);
     this.ui.onToolChange(t);
   };
@@ -942,7 +942,7 @@
         const c = g.city.cellAt(w.x, w.y);
         const L = R.pickRoad(sx, sy, w, touch), plannedRoad = g.draft && (g.draft.roads || []).slice(g.draft.roadBaseCount || 0).some(function (road) { return U.distToSeg(w.x, w.y, road.a[0], road.a[1], road.b[0], road.b[1]) <= 0.48; });
         if (!L && !plannedRoad && (c < 0 || g.city.street[c] !== 1)) { ui.toast('公交站点要放在已建或草案道路附近；可先把道路加入建设草案', 'info'); break; }
-        this.busDraft.push([w.x, w.y]); this.busPreview = CM.Bus.preview(g, this.busDraft); ui.renderToolOpts(); sfx('soft'); ui.toast('已设置公交第 ' + this.busDraft.length + ' 站', 'good');
+        this.busDraft.push([w.x, w.y]); this.busStopFlags.push(this.busPointMode !== 'turn'); this.busPreview = CM.Bus.preview(g, this.busDraft); ui.renderToolOpts(); sfx('soft'); ui.toast('已设置公交第 ' + this.busDraft.length + ' 站', 'good');
         break;
       }
       case 'road': {
@@ -1989,15 +1989,17 @@
     const pts = []; for (let k = 0; k < nodes.length; k++) { const part = pathBetween(city, nodes[k], nodes[(k + 1) % nodes.length]); if (!part) return null; for (const p of part) if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.002) pts.push(p); }
     return pts.length >= 2 ? pts : null;
   };
-  Bus.make = function (g, stops, buses, interval, fare, stageOnly, busType, depotType, terminalType) {
+  Bus.make = function (g, points, buses, interval, fare, stageOnly, busType, depotType, terminalType, stopFlags) {
     const city = planningCity(g);
     if (!g.econ.isFree()) return { error: '公交自由建造目前只在沙盒模式开放' };
-    if (stops.length < 2) return { error: '至少需要两个站点，并确保站点接入道路' };
-    const pts = Bus.preview(g, stops);
+    if (!Array.isArray(points) || points.length < 2) return { error: '至少需要两个道路路径点' };
+    const stops = points.filter(function (_, i) { return !stopFlags || stopFlags[i] !== false; });
+    if (stops.length < 2) return { error: '至少需要两个经停点；转弯点可以只用于指定走向' };
+    const pts = Bus.preview(g, points);
     if (!pts) return { error: '站点之间没有连通道路，请先把道路接起来，并确认站点贴近道路' };
     if (pts.length < 2) return { error: '公交路线太短' };
     const plannedRoutes = stageOnly && g.draft ? g.draft.busRoutes : g.busRoutes || [], route = { id: 'bus_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '公交 ' + (plannedRoutes.length + 1) + '号线',
-      stops: stops.map(p => [p[0], p[1]]), pts: pts, buses: Math.max(1, Math.min(30, buses | 0)), interval: Math.max(2, Math.min(60, interval | 0)), fare: Math.max(0, Number(fare) || CFG.fareDefault.flat), busType: ['mini', 'standard', 'articulated'].includes(busType) ? busType : 'standard', depotType: depotType || 'local', terminalType: terminalType || 'local', depotStop: 0, terminalStop: stops.length - 1 };
+      stops: stops.map(p => [p[0], p[1]]), waypoints: points.map(p => [p[0], p[1]]), pts: pts, buses: Math.max(1, Math.min(30, buses | 0)), interval: Math.max(2, Math.min(60, interval | 0)), fare: Math.max(0, Number(fare) || CFG.fareDefault.flat), busType: ['mini', 'standard', 'articulated'].includes(busType) ? busType : 'standard', depotType: depotType || 'local', terminalType: terminalType || 'local', depotStop: 0, terminalStop: stops.length - 1, stopFlags: stopFlags ? stopFlags.slice() : undefined };
     if (!stageOnly) { g.busRoutes ||= []; g.busRoutes.push(route); g.touch(); }
     return { route: route };
   };
@@ -2080,9 +2082,9 @@
       else if (cur && draft.length) { const a = R.P(draft[draft.length - 1][0], draft[draft.length - 1][1], 0), b = R.P(cur.x, cur.y, 0); ctx.save(); ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore(); }
       ctx.save(); ctx.globalAlpha = 0.95;
       for (let i = 0; i < draft.length; i++) {
-        const s = R.P(draft[i][0], draft[i][1], 0); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#1d4ed8'; ctx.beginPath(); ctx.arc(s.x, s.y, 5.5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), s.x, s.y);
+        const s = R.P(draft[i][0], draft[i][1], 0), isStop = !CM.tools.busStopFlags || CM.tools.busStopFlags[i] !== false; ctx.fillStyle = isStop ? '#fff' : '#e6a52e'; ctx.beginPath(); if (isStop) ctx.arc(s.x, s.y, 8, 0, Math.PI * 2); else ctx.rect(s.x - 4, s.y - 4, 8, 8); ctx.fill();
+        ctx.fillStyle = isStop ? '#1d4ed8' : '#9b5b0f'; ctx.beginPath(); if (isStop) ctx.arc(s.x, s.y, 5.5, 0, Math.PI * 2); else ctx.rect(s.x - 2.5, s.y - 2.5, 5, 5); ctx.fill();
+        if (isStop) { ctx.fillStyle = '#fff'; ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), s.x, s.y); }
       }
       ctx.restore();
     }
