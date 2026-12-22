@@ -1742,8 +1742,7 @@
         const e = hd <= vd ? he : ve;
         const roadCls = Math.max(2, r.cls); // 玩家建的支路也允许汽车和公交通行
         if (!block[e] && cls[e] < roadCls) cls[e] = roadCls;
-        const edgeToll = (r.toll || 0) * CFG.CELL_M / 1000; // toll is configured per km; charge each graph edge by its actual cell length
-        if (!block[e] && edgeToll > this.eToll[e]) this.eToll[e] = edgeToll;
+        const edgeToll = 0; // 道路本身不收费；收费只由收费站设置
       }
     }
     // 只在收费站所在的道路边记录一次固定通行费；无收费站的道路不收费。
@@ -1755,7 +1754,7 @@
       let bestEdge = -1, bestDist = Infinity;
       for (let k = 0; k <= n; k++) {
         const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
-        const hi = U.clamp(Math.round(y), 0, H), hx = U.clamp(Math.floor(x), 0, W - 1), vi = U.clamp(Math.round(x), 0, H), vy = U.clamp(Math.floor(y), 0, H - 1);
+        const hi = U.clamp(Math.round(y), 0, H), hx = U.clamp(Math.floor(x), 0, W - 1), vi = U.clamp(Math.round(x), 0, W), vy = U.clamp(Math.floor(y), 0, H - 1);
         const he = this.eOff[0] + hi * W + hx, ve = this.eOff[1] + vy * VW + vi;
         const hd = Math.hypot(x - (hx + 0.5), y - hi), vd = Math.hypot(x - vi, y - (vy + 0.5)), edge = hd <= vd ? he : ve;
         const d = U.dist(x, y, gate.at[0], gate.at[1]);
