@@ -105,6 +105,12 @@
   const sandboxData = Object.assign({}, MAPS.gz.data, {
     city: '空白城市', regions: [], defaultRegion: { id: 'sandbox', name: '可规划用地', plan: 'res', open: 2026 },
     centers: [], landmarks: [], events: [], roads: [], stations: [], journeys: [], history: [], places: [],
+    facilities: [
+      { id: 'sandbox_gate_n', n: '北部城际接入点', t: 'rail', at: [MAPS.gz.cfg.W / 2, 1], ext: ['N', 2.5], y0: [2026, 1], pax: [[2026, 0.08], [2030, 0.18], [2040, 0.35]] },
+      { id: 'sandbox_gate_s', n: '南部城际接入点', t: 'rail', at: [MAPS.gz.cfg.W / 2, MAPS.gz.cfg.H - 1], ext: ['S', 2.5], y0: [2026, 1], pax: [[2026, 0.08], [2030, 0.18], [2040, 0.35]] },
+      { id: 'sandbox_gate_e', n: '东部城际接入点', t: 'rail', at: [MAPS.gz.cfg.W - 1, MAPS.gz.cfg.H / 2], ext: ['E', 2.5], y0: [2026, 1], pax: [[2026, 0.08], [2030, 0.18], [2040, 0.35]] },
+      { id: 'sandbox_gate_w', n: '西部城际接入点', t: 'rail', at: [1, MAPS.gz.cfg.H / 2], ext: ['W', 2.5], y0: [2026, 1], pax: [[2026, 0.08], [2030, 0.18], [2040, 0.35]] },
+    ],
     juris: null, rural: { pop: 1, jobs: 0 }, reclaim: [], walls: [], tasks: [], airport: null, replan: [], initialNetwork: null,
   });
   const sandboxGrowth = Object.assign({}, MAPS.gz.cfg.growth, {
