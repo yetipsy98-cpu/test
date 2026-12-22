@@ -1004,8 +1004,8 @@
       }
       for (const route of (d.busRoutes || []).slice(d.busBaseCount || 0)) {
         let m = 0; for (let i = 1; i < route.pts.length; i++) m += Math.hypot(route.pts[i][0] - route.pts[i - 1][0], route.pts[i][1] - route.pts[i - 1][1]) * CFG.CELL_M;
-        const km = m / 1000, amount = (km * 80 + Math.max(1, route.buses | 0) * 25) * ci;
-        if (amount > 0) { ev.items.push({ kind: 'construction', label: route.name + ' · 线路与 ' + route.buses + ' 辆公交', amount: amount, ref: route.id }); ev.byKind.construction += amount; ev.total += amount; transportCost += amount; transportCount++; }
+        const km = m / 1000, unit = { mini: 18, standard: 25, articulated: 42 }[route.busType || 'standard'] || 25, depot = { local: 0, terminal: 60, hub: 100 }[route.depotType || 'local'] || 0, terminal = { local: 0, terminal: 40, hub: 80 }[route.terminalType || 'local'] || 0, amount = (km * 80 + Math.max(1, route.buses | 0) * unit + depot + terminal) * ci;
+        if (amount > 0) { ev.items.push({ kind: 'construction', label: route.name + ' · ' + route.buses + ' 辆' + ({ mini: '小型', standard: '标准', articulated: '铰接' }[route.busType || 'standard']) + '公交 · ' + km.toFixed(1) + ' km', amount: amount, ref: route.id }); ev.byKind.construction += amount; ev.total += amount; transportCost += amount; transportCount++; }
       }
       ev.transportCost = transportCost; ev.transportCount = transportCount; ev.changed = !!ev.changed || transportCount > 0;
       d.evalVer = d.ver;
