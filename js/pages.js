@@ -847,7 +847,7 @@
           line.fare = Math.round(value * 10) / 10;
           const active = Object.keys(g.net.lines).map(function (id) { const l = g.net.lines[id], ls = M.lineSegs(g.net, id); let length = 0; for (const sg of ls) length += M.segGeom(g.net, sg, g.city).lenM; return { fare: Number.isFinite(l.fare) ? l.fare : g.econ.fare.flat, length: Math.max(1, length) }; });
           const totalLength = active.reduce(function (s, x) { return s + x.length; }, 0), average = active.reduce(function (s, x) { return s + x.fare * x.length; }, 0) / Math.max(1, totalLength);
-          g.model.fare = Object.assign({}, g.econ.fare, { mode: 'flat', flat: average, inc: 0, cap: 0 });
+          g.model.fare = CM.Model.networkFare(g.net, g.econ.fare);
           g.model.wake(2); g.touch(); g.invalidatePrediction('线路票价已修改，建设预测需要重新计算');
           g.logEvent({ tag: '经营', title: '调整线路票价', desc: line.name + '：' + U.fmtMoney(line.fare) + ' / 次' });
           self.markUnsaved(); self.toast(line.name + '票价已更新为 ' + U.fmtMoney(line.fare) + ' / 次', 'good'); self.renderPage(false);
@@ -862,10 +862,11 @@
       if (routes.length && g.net.lines[lid]) {
         const W = function () { return g.model.weights(g.clock.minute); };
         const daily = g.model.dailyStale ? null : g.model.stDaily;
-        let board = 0; if (daily) for (const r of routes) board += daily.routeBoard[r[1]];
+        let board = 0, ticketRevenue = 0; if (daily) for (const r of routes) { const boardings = daily.routeBoard[r[1]] || 0; board += boardings; ticketRevenue += boardings * (Number.isFinite(line.fare) ? line.fare : (g.econ.fare.flat || 0)); }
         const grid = h('div', { class: 'stat-grid' });
         let bw = 0, be = 0; if (daily && g.model.stDailyWk && g.model.stDailyWe) for (const r of routes) { bw += g.model.stDailyWk.routeBoard[r[1]]; be += g.model.stDailyWe.routeBoard[r[1]]; }
         grid.append(this.stat('日客运量（上车，周平均）', daily ? U.fmtPeople(board) + ' 人次' : '计算中…', daily ? '工作日 ' + U.fmtPeople(bw) + ' · 周末 ' + U.fmtPeople(be) : ''));
+        grid.append(this.stat('本线票款（日估）', daily ? U.fmtMoney(ticketRevenue) : '计算中…', '按本线票价 × 本线日上车人次估算'));
         const oi = g.econ.opsIndex(g.clock.y);
         // 车厢公里：两个方向的频率 × 线路长度 × 编组（v2.5 按车队的平均编组与车型成本系数）
         let ckm = 0, ckw = 0; const plan = g.model.fleetOf(mnet);
