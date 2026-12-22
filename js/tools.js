@@ -1925,7 +1925,7 @@
     }
     view.sandboxRoads = (city.sandboxRoads || []).map(function (r) { return Object.assign({}, r, { a: r.a.slice(), b: r.b.slice(), cells: r.cells ? r.cells.slice() : undefined }); });
     view.sandboxRoadStreetBase = Object.assign(Object.create(null), city.sandboxRoadStreetBase || {});
-    for (const road of roads) view.addSandboxRoad(road.a, road.b, road.cls, road.toll);
+    for (const road of roads) view.addSandboxRoad(road.a, road.b, road.cls, road.toll, road.level);
     view.updateStreets(); view.buildGraphs();
     sandboxPlanCache.set(g, { city: city, ver: draft.ver, view: view });
     return view;
@@ -2067,6 +2067,7 @@
       ctx.beginPath(); pts.forEach(function (p, i) { const q = R.P(p[0], p[1], 0); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#fff'; ctx.strokeStyle = route.color || '#e67e22'; ctx.lineWidth = 2;
       for (const stop of route.stops || []) { const q = R.P(stop[0], stop[1], 0); ctx.beginPath(); ctx.arc(q.x, q.y, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      for (const mark of [{ p: route.stops && route.stops[route.depotStop || 0], label: '场', color: '#267d55' }, { p: route.stops && route.stops[route.terminalStop == null ? route.stops.length - 1 : route.terminalStop], label: '站', color: '#b56b20' }]) if (mark.p) { const q = R.P(mark.p[0], mark.p[1], 0); ctx.fillStyle = mark.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '700 8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(mark.label, q.x, q.y); }
       ctx.restore();
     }
     if (draft && draft.length) {
