@@ -10,7 +10,9 @@
   const TYPES = {
     rail: { name: '铁路客运站', icon: 'train', p: { hb: 1 }, hub: true, we: 1, L: 0, r: 0.6, group: '交通枢纽' },
     air: { name: '机场', icon: 'plane', p: { hb: 1 }, hub: true, we: 1, L: 0, r: 1.2, group: '交通枢纽' },
-    port: { name: '客运码头', icon: 'ferry', p: { hb: 1 }, hub: true, we: 1, L: 0, r: 0.8, group: '交通枢纽' },   // 邮轮与客运码头（v3.1）
+    port: { name: '客运码头', icon: 'ferry', p: { hb: 1 }, hub: true, we: 1, L: 0, r: 0.8, group: '交通枢纽' },
+    busdepot: { name: '公交车场', icon: 'bus', p: { hb: 0.25 }, hub: true, we: 0.55, L: 0.6, r: 0.45, group: '交通枢纽' },
+    busterminal: { name: '巴士总站', icon: 'station', p: { hb: 0.55 }, hub: true, we: 0.9, L: 0.8, r: 0.65, group: '交通枢纽' },   // 邮轮与客运码头（v3.1）
     uni: { name: '大学', icon: 'school', p: { sc: 1 }, we: 3, L: 1.8, r: 1.0, group: '教育' },
     hosp: { name: '医院', icon: 'hospital', p: { md: 1 }, we: 1, L: 1.8, r: 0.5, group: '医疗' },
     shop: { name: '商圈', icon: 'bag', p: { sh: 0.8, lz: 0.2 }, we: 1.1, L: 1.5, r: 1.0, group: '商业' },
