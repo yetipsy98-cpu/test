@@ -147,7 +147,7 @@ function solveTraffic() {
     while (prev[node] >= 0 && hops++ < W + H) { traffic[node] += carDemand; totalFlow += carDemand; node = prev[node]; }
   }
   state.share = commute > 0 ? Math.min(0.65, state.ridership / commute) : 0;
-  state.congestion = Math.min(1, totalFlow / Math.max(1, roads.reduce((a, v) => a + v, 0) * 9));
+  state.congestion = Math.min(1, totalFlow / Math.max(1, roads.reduce((a, v) => a + v, 0) * 70));
   state.lastSolveMs = performance.now() - start; state.solves++; state.solverSources = jobSources; state.commute = commute;
   state.trafficDirty = false;
   return state.lastSolveMs;
@@ -183,7 +183,9 @@ function simulateMonth() {
   fillDistance(parkField, parkSources, 5);
   for (let i = 0; i < N; i++) if (!water(i % W, Math.floor(i / W))) landValue[i] = 20 + (roadsAround(i) ? 7 : 0) + (stationField[i] <= 4 ? 18 : 0) + (parkField[i] <= 4 ? 10 : 0) - Math.min(8, traffic[i] * 0.04);
   recalcBlocks(false);
-  if (state.trafficDirty || state.solves === 0) solveTraffic();
+  // One batched route assignment per simulated month; never once per render frame.
+  solveTraffic();
+  recalcBlocks(false);
   // Transit shares and street load nudge the next month's street capacity and city mood.
   for (let i = 0; i < N; i++) if (roads[i]) traffic[i] *= 0.985;
   const parks = zones.reduce((n, z) => n + (z === ZONE.park ? 1 : 0), 0);
