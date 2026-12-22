@@ -1417,7 +1417,7 @@
     const colorLine = T.chain && net.lines[T.lineChoice];
     const lineColor = colorLine ? colorLine.color : T.nextLineColor(true);
     const nMulti = this.multi ? this.multi.stations.size + this.multi.segs.size : 0;
-    const key = [T.tool, T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busDraft.length, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
+    const key = [T.tool, T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
     if (key === this._toKey && !el.classList.contains('hidden')) return;
     const sameStep = el.dataset.tool === T.tool && el.dataset.chain === String(T.chain || '');
     const scrollTop = sameStep && !el.classList.contains('hidden') ? el.scrollTop : 0;
@@ -1457,23 +1457,24 @@
     if (T.tool === 'bus') {
       const bd = CM.Bus.daily(g, g.model.dayType), transportEstimate = g.draft ? g.draftEval().transportCost || 0 : 0;
       const busChoice = function (key, items) { return h('div', { class: 'seg-ctl sm bus-choice-grid' }, items.map(function (x) { return h('button', { class: T[key] === x.id ? 'on' : '', 'data-silent': '1', onclick: function () { T[key] = x.id; self.renderToolOpts(); } }, ic(x.icon, 17), h('span', null, x.name), h('small', null, x.note)); })); };
-      const finish = h('button', { class: 'btn sm primary', disabled: T.busDraft.length < 2 ? true : null, 'data-tip': T.busDraft.length < 2 ? '至少设置两个公交站后才能完成' : '按点击顺序沿路网连接各经停点并闭合环线', onclick: function () {
-        const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval, T.busFare, true, T.busType, T.busDepot, T.busTerminal);
+      const finish = h('button', { class: 'btn sm primary', disabled: T.busStopFlags.filter(Boolean).length < 2 ? true : null, 'data-tip': T.busStopFlags.filter(Boolean).length < 2 ? '至少设置两个经停点后才能完成' : '按经停点和转弯点的顺序沿路网连接，并闭合成环线', onclick: function () {
+        const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval, T.busFare, true, T.busType, T.busDepot, T.busTerminal, T.busStopFlags);
         if (result.error) { self.toast(result.error, 'bad'); return; }
         const staged = g.stageSandboxBus(result.route);
         if (staged.error) { self.toast(staged.error, 'bad'); return; }
-        T.busDraft = []; T.busPreview = null; self.renderToolOpts(); self.renderDraftbar(); self.toast(result.route.name + ' 已加入建设草案；确认后购置车辆并开通', 'good');
+        T.busDraft = []; T.busStopFlags = []; T.busPreview = null; self.renderToolOpts(); self.renderDraftbar(); self.toast(result.route.name + ' 已加入建设草案；确认后购置车辆并开通', 'good');
       } }, '完成公交线');
-      const clear = h('button', { class: 'btn sm ghost', onclick: function () { T.busDraft = []; T.busPreview = null; self.renderToolOpts(); } }, '清空站点');
-      el.append(hint('car', '点击道路上的经停/转弯点，按顺序沿道路走向连接，最后闭合成环线。每个点都会成为站点。', '沿道路点击经停与转弯点'),
+      const clear = h('button', { class: 'btn sm ghost', onclick: function () { T.busDraft = []; T.busStopFlags = []; T.busPreview = null; self.renderToolOpts(); } }, '清空路径');
+      el.append(hint('car', '沿已建或当前草案道路逐点画线路。选择“经停点”设置乘客上下车站；选择“转弯点”控制绕行走向，不会设站。最后按道路走向闭合环线。', '沿道路绘制公交线路'),
         finish, clear, h('div', { class: 'note' }, '交通草案施工估价：' + U.fmtMoney(transportEstimate) + ' · 新线路加入草案后可撤销；确认建设时扣款。'),
+        grp('点击类型', segc(T.busPointMode, [['stop', '经停点'], ['turn', '转弯点']], function (v) { T.busPointMode = v; })),
         grp('车辆类别', busChoice('busType', [{ id: 'mini', name: '小型巴士', note: '28 座 · 社区线', icon: 'bus' }, { id: 'standard', name: '标准公交', note: '55 座 · 常规线', icon: 'bus' }, { id: 'articulated', name: '铰接公交', note: '90 座 · 干线', icon: 'tram' }])),
         grp('车场 / 始发', busChoice('busDepot', [{ id: 'local', name: '公交车场', note: '线路首站设车场', icon: 'road' }, { id: 'terminal', name: '巴士总站', note: '线路首站设总站', icon: 'station' }, { id: 'hub', name: '综合枢纽', note: '首站接驳地铁', icon: 'train' }])),
         grp('终到设施', busChoice('busTerminal', [{ id: 'local', name: '沿线终点', note: '按所选线路终到', icon: 'bus' }, { id: 'terminal', name: '巴士总站', note: '标记为总站', icon: 'station' }, { id: 'hub', name: '综合枢纽', note: '地铁换乘点', icon: 'train' }])),
         grp('车辆数', segc(T.busBuses, [[2, '2 辆'], [4, '4 辆'], [8, '8 辆'], [12, '12 辆']], function (v) { T.busBuses = v; })),
         grp('发车间隔', segc(T.busInterval, [[5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟'], [20, '20 分钟']], function (v) { T.busInterval = v; })),
         grp('单程票价', segc(T.busFare, [[1, '1 元'], [2, '2 元'], [3, '3 元'], [4, '4 元']], function (v) { T.busFare = v; })),
-        T.busDraft.length ? h('div', { class: 'note' }, '已选 ' + T.busDraft.length + ' 站 · 按道路顺序闭合为环线') : h('div', { class: 'note muted' }, '还没有站点：请在已建道路旁逐个点击至少两个站点。'),
+        T.busDraft.length ? h('div', { class: 'note' }, '已设置路径点 ' + T.busDraft.length + ' 个（经停 ' + T.busStopFlags.filter(Boolean).length + ' · 转弯 ' + T.busStopFlags.filter(function (x) { return !x; }).length + '）· 按道路顺序闭合为环线') : h('div', { class: 'note muted' }, '还没有路径点：请沿道路设置至少两个经停点，可在弯道补充转弯点。'),
         (g.busRoutes || []).map(function (r) {
           const d = bd.routes.find(x => x.id === r.id), p = d ? Math.round(d.riders) : 0;
           const adjust = function (key, delta, min, max) { r[key] = Math.max(min, Math.min(max, (r[key] || 0) + delta)); g.touch(); self.renderToolOpts(); };
