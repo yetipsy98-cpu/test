@@ -43,7 +43,7 @@
     }
     return points;
   }
-  Bus.make = function (g, stops, buses, interval, fare) {
+  Bus.make = function (g, stops, buses, interval, fare, stageOnly) {
     const city = g.city;
     if (!g.econ.isFree()) return { error: '公交自由建造目前只在沙盒模式开放' };
     if (stops.length < 2) return { error: '至少需要两个站点，并确保站点接入道路' };
@@ -58,9 +58,10 @@
       for (const p of part) if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.002) pts.push(p);
     }
     if (pts.length < 2) return { error: '公交路线太短' };
-    const route = { id: 'bus_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '公交 ' + ((g.busRoutes || []).length + 1) + '号线',
+    const count = stageOnly && g.draft ? g.draft.busRoutes.length : (g.busRoutes || []).length;
+    const route = { id: 'bus_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '公交 ' + (count + 1) + '号线',
       stops: stops.map(p => [p[0], p[1]]), pts: pts, buses: Math.max(1, Math.min(30, buses | 0)), interval: Math.max(2, Math.min(60, interval | 0)), fare: Math.max(0, Number(fare) || CFG.fareDefault.flat) };
-    g.busRoutes ||= []; g.busRoutes.push(route); g.touch();
+    if (!stageOnly) { g.busRoutes ||= []; g.busRoutes.push(route); g.touch(); }
     return { route: route };
   };
 
