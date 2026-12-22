@@ -16,7 +16,7 @@
     this.W = CFG.W; this.H = CFG.H; this.N = this.W * this.H;
     this.VW = this.W + 1; this.VH = this.H + 1; this.V = this.VW * this.VH;
     this.version = 0; this.roadVersion = 0; this.roadGrowthVersion = 0;
-    this.sandboxRoads = []; this.sandboxSignals = []; this.sandboxRoadStreetBase = Object.create(null); this.planFac = []; this.planFacVer = 0;
+    this.sandboxRoads = []; this.sandboxSignals = []; this.sandboxRoadStreetBase = Object.create(null); this.planFac = []; this.planFacVer = 0; this.planPreview = new Uint8Array(this.N);
     this.lockVer = 0;        // 区域开放状态（可建设范围缓存，见 lockState）
     this.geoVer = 0;         // 线路几何依赖的城市数据（水面、铁路、地标、机场）：月度增长不变，线路几何不必每月重算
     this.dirty = new Set();
@@ -2123,7 +2123,7 @@
       return { ok: false, reason: '水域、山地、机场与保护用地不能改规划' };
     }
     const same = this.plan[c] === landUse;
-    this.plan[c] = landUse;
+    this.plan[c] = landUse; this.planPreview ||= new Uint8Array(this.N); this.planPreview[c] = 1;
     if (this.pop[c] + this.jobs[c] < 80) this.lu[c] = landUse;
     this.dirty.add(c);
     this.version++;
@@ -2518,7 +2518,7 @@
   City.prototype.serialize = function () {
     const out = {
       seed: this.seed,
-      plan: U.packTyped(this.plan, 'u8'),
+      plan: U.packTyped(this.plan, 'u8'), planPreview: this.planPreview && this.planPreview.some ? U.packTyped(this.planPreview, 'u8') : undefined,
       sandboxRoads: this.sandboxRoads && this.sandboxRoads.length ? this.sandboxRoads : undefined,
       sandboxSignals: this.sandboxSignals && this.sandboxSignals.length ? this.sandboxSignals : undefined,
       sandboxRoadStreetBase: this.sandboxRoadStreetBase && Object.keys(this.sandboxRoadStreetBase).length ? this.sandboxRoadStreetBase : undefined,
@@ -2694,6 +2694,7 @@
     }
     // 玩家自定义用地规划在恢复历史/地形修订后覆盖生成规划；旧存档没有该字段时沿用原规则。
     if (s.plan) this.plan = chk(U.unpackTyped(s.plan), N);
+    this.planPreview = s.planPreview ? chk(U.unpackTyped(s.planPreview), N) : new Uint8Array(N);
     // Newly defined park / protected areas retain their intended land use after upgrade.
     for (let c = 0; c < N; c++) if (this.regions[this.region[c]].park && this.landFrac[c] >= 0.5 && this.lu[c] === LU.RURAL) { this.lu[c] = this.plan[c] = LU.PARK; this.isPark[c] = 1; }
     this.eArt.fill(0); this.eName.fill(0); this.roadsBuilt.fill(0);
