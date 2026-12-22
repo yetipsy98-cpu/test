@@ -1484,8 +1484,8 @@
               h('button', { class: 'btn sm ghost', onclick: function () { adjust('buses', 1, 1, 30); } }, '+车'),
               h('button', { class: 'btn sm ghost', onclick: function () { adjust('interval', 5, 2, 60); } }, '减班'),
               h('button', { class: 'btn sm ghost', onclick: function () { adjust('interval', -5, 2, 60); } }, '加班'),
-              h('button', { class: 'btn sm ghost', onclick: function () { adjust('fare', -1, 0, 10); } }, '票价−'),
-              h('button', { class: 'btn sm ghost', onclick: function () { adjust('fare', 1, 0, 10); } }, '票价+'),
+              h('button', { class: 'btn sm ghost', onclick: function () { adjust('fare', -0.1, 0, 20); } }, '票价−0.1'),
+              h('button', { class: 'btn sm ghost', onclick: function () { adjust('fare', 0.1, 0, 20); } }, '票价+0.1'),
               h('button', { class: 'btn sm ghost', onclick: function () { g.busRoutes = g.busRoutes.filter(x => x.id !== r.id); g.touch(); self.renderToolOpts(); } }, '删除')));
         }));
     } else if (T.tool === 'road') {
