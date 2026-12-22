@@ -1,18 +1,56 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scam With Your Friends · 网页同人原型</title><link rel="stylesheet" href="./src/style.css"></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c151d">
+  <meta name="description" content="城市与地铁：从分区、道路到地铁线网，规划一座会随交通一起成长的城市。">
+  <title>城市与地铁 · 城市规划原型</title>
+  <link rel="stylesheet" href="src/style.css">
+</head>
 <body>
-<header><a class="brand" href="./">▧ <span>离谱来电<small>SCAM WITH YOUR FRIENDS</small></span></a><span class="tag">网页版同人原型</span><button id="sound">音效：开</button></header>
-<main>
-<section class="intro"><div><div class="eyebrow"><i></i> NIGHT SHIFT · <span id="day-number">001</span></div><h1>今晚，也要<span>准时下班。</span></h1><p>经营荒诞电话中心，搞定 AI 来电者，在老板的绩效考核下生存。</p></div><button id="help" class="secondary">操作指南 ↗</button></section>
-<section class="game-shell">
-<div class="toolbar"><div><span class="live-dot"></span><b id="mode-label">本地单人</b><span class="divider">/</span><span>诈骗电话中心</span></div><div><span>SHIFT REMAINING</span><b id="timer">02:00</b><button id="pause" title="暂停">Ⅱ</button></div></div>
-<div class="play-area"><canvas id="game" width="1100" height="650" aria-label="办公室游戏场景"></canvas><div id="prompt"></div><div id="toast" role="status"></div>
-<section id="call-panel" class="call-panel hidden" aria-live="polite"></section><div id="overlay" class="overlay"><div class="modal"><div class="eyebrow">WELCOME TO THE NIGHT SHIFT</div><h2 id="modal-title">老板说：今天必须达标。</h2><p id="modal-copy">在 120 秒内接听 AI 来电，用离谱故事争取信任。<br>赚到 ¥1,000 通过考核。别把老板惹怒了。</p><div id="mode-picker"><button class="mode active" data-players="1">01 <b>独自加班</b><small>WASD 移动 · E 交互</small></button><button class="mode" data-players="2">02 <b>同屏搭档</b><small>方向键移动 · Enter 交互</small></button></div><button id="start" class="primary">开始夜班 <span>↗</span></button><small class="footnote">据官方玩法介绍制作 · 脚本 AI · 本地同屏双人</small></div></div>
-</div>
-<div class="bottom-bar"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 <kbd>E</kbd> 交互 <kbd>空格</kbd> 捣乱</span><span id="status">等待开始营业</span><span><kbd>ESC</kbd> 暂停</span></div>
-</section>
-<section class="dashboard"><article><span class="eyebrow">REVENUE / 营业额</span><strong id="money">¥ 0</strong><small id="goal-copy">本日目标 ¥1,000 · 荒诞来电，虚构货币</small></article><article><span class="eyebrow">SUCCESS / 成功来电</span><strong id="delivered">00 <em>通来电</em></strong><small>接听电话 → 选择说辞 → 争取信任</small></article><article class="orders"><span class="eyebrow">BOSS MOOD / 老板怒气</span><div id="tasks">怒气 0 / 100 · 老板正在盯着你。</div></article></section>
-<footer><span>所有来电者均为虚构 AI 角色 · 仅供游戏娱乐</span><span>EARLY PROTOTYPE — V0.1</span></footer>
-</main><div id="touch-controls"><button data-key="w">↑</button><div><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button><button data-key="e">交互</button><button data-key=" ">捣乱</button></div></div>
-<script type="module" src="./src/game.js"></script></body></html>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="城市与地铁首页"><span class="brand-mark">M</span><span><b>城市与地铁</b><small>URBAN TRANSIT PLANNER</small></span></a>
+    <div class="city-name"><span class="eyebrow">SANDBOX CITY</span><strong>新城 · 规划局</strong><span class="status-pill"><i></i>运营中</span></div>
+    <div class="top-stats">
+      <div><small>人口</small><b id="top-pop">0</b></div>
+      <div><small>财政</small><b id="top-cash">¥ 0</b></div>
+      <div><small>地铁分担</small><b id="top-share">0%</b></div>
+    </div>
+    <button class="icon-button" id="help-button" aria-label="帮助">?</button>
+  </header>
+
+  <main class="workspace">
+    <aside class="left-rail">
+      <div class="rail-section date-box"><span class="eyebrow">SIMULATION</span><div class="date-line"><b id="date-label">2000年 1月</b><span class="live-dot"></span></div><div class="time-controls"><button id="pause-button" class="pause-button" aria-label="暂停">Ⅱ</button><button class="speed active" data-speed="1">1×</button><button class="speed" data-speed="3">3×</button><button class="speed" data-speed="8">8×</button><button class="speed" data-speed="24">24×</button></div><label class="eco-toggle"><input id="eco-mode" type="checkbox" checked><span class="toggle-ui"></span><span>快进节能绘制</span><small>24× 时降低地图刷新频率</small></label></div>
+      <div class="rail-section tool-section"><div class="section-heading"><span class="eyebrow">规划工具</span><span class="key-hint">选择后点地图</span></div>
+        <button class="tool active" data-tool="select"><span class="tool-icon">↖</span><span><b>查看与统计</b><small>查看街区、道路和交通</small></span><kbd>V</kbd></button>
+        <button class="tool" data-tool="res"><span class="tool-icon zone-res">R</span><span><b>住宅分区</b><small>吸引居民，形成通勤需求</small></span><kbd>1</kbd></button>
+        <button class="tool" data-tool="com"><span class="tool-icon zone-com">C</span><span><b>商业分区</b><small>提供工作岗位与服务</small></span><kbd>2</kbd></button>
+        <button class="tool" data-tool="ind"><span class="tool-icon zone-ind">I</span><span><b>产业分区</b><small>增加就业，也带来货运</small></span><kbd>3</kbd></button>
+        <button class="tool" data-tool="park"><span class="tool-icon zone-park">✳</span><span><b>公园绿地</b><small>提升周边宜居度</small></span><kbd>4</kbd></button>
+        <button class="tool" data-tool="road"><span class="tool-icon">━</span><span><b>道路</b><small>连接街区，支撑发展</small></span><kbd>5</kbd></button>
+        <button class="tool" data-tool="station"><span class="tool-icon station-icon">●</span><span><b>地铁站</b><small>建站后点站，可连成线路</small></span><kbd>6</kbd></button>
+      </div>
+      <div class="rail-section algorithm-card"><div class="section-heading"><span class="eyebrow">SIMULATION ENGINE</span><span class="engine-light"></span></div><b>分区汇总 · 增量路网</b><p>街区按片区聚合；交通改动后才重算通勤树。</p><div class="perf-line"><span>上次路网求解</span><strong id="solver-ms">—</strong></div><div class="perf-line"><span>本月累计计算</span><strong id="solver-count">0 次</strong></div></div>
+    </aside>
+
+    <section class="map-stage" aria-label="城市规划地图">
+      <div class="map-toolbar"><div class="map-label"><span class="map-pin">⌖</span><span><b>新城核心区</b><small>规划范围 11 × 7.5 km</small></span></div><div class="map-actions"><button id="reset-view" title="重置视图">⌖ <span>复位</span></button><button id="legend-button">图例</button><button id="clear-tool">撤销</button></div></div>
+      <canvas id="city-map" aria-label="城市网格地图，可点选分区、道路和地铁站"></canvas>
+      <div class="map-foot"><span><i class="legend-dot demand"></i>就业中心</span><span><i class="legend-dot river"></i>河道</span><span id="tool-hint">点击街区查看信息</span></div>
+      <div class="toast" id="toast" role="status"></div>
+    </section>
+
+    <aside class="right-panel">
+      <section class="insight-card selected-card"><div class="section-heading"><span class="eyebrow">SELECTED BLOCK</span><span class="block-id" id="block-id">—</span></div><h2 id="block-title">选择一个街区</h2><p id="block-description">地图上的街区会随着道路、分区与地铁接入情况发展。</p><div class="block-metrics"><div><small>居民</small><b id="block-pop">—</b></div><div><small>岗位</small><b id="block-jobs">—</b></div><div><small>土地价值</small><b id="block-value">—</b></div><div><small>道路拥挤</small><b id="block-traffic">—</b></div></div><button class="ghost-button" id="clear-selection">清除选择</button></section>
+      <section class="insight-card"><div class="section-heading"><span class="eyebrow">CITY PULSE</span><span class="pulse-tag">月度概况</span></div><div class="pulse-row"><span>居民满意度</span><b id="happiness">72 <small>/ 100</small></b></div><div class="meter"><i id="happiness-meter"></i></div><div class="pulse-row"><span>道路拥堵指数</span><b id="congestion">12%</b></div><div class="meter amber"><i id="congestion-meter"></i></div><div class="pulse-row"><span>本月通勤量</span><b id="commute-count">0</b></div><div class="pulse-row"><span>月度净收入</span><b id="monthly-net">¥ 0</b></div></section>
+      <section class="insight-card planning-note"><div class="note-icon">↗</div><div><span class="eyebrow">规划提示</span><p id="planning-tip">先铺设道路并划住宅区，再建商业和产业区；地铁连接住区与就业区后，会分担部分道路通勤。</p></div></section>
+      <section class="insight-card legend-card" id="legend-card"><div class="section-heading"><span class="eyebrow">地图图例</span><button id="close-legend" aria-label="关闭图例">×</button></div><div class="legend-grid"><span><i class="swatch res"></i>住宅</span><span><i class="swatch com"></i>商业</span><span><i class="swatch ind"></i>产业</span><span><i class="swatch park"></i>公园</span><span><i class="swatch road"></i>道路</span><span><i class="swatch metro"></i>地铁</span></div><p class="legend-help">道路可按住拖动连续铺设。点击地铁站可将两站加入同一线路。</p></section>
+    </aside>
+  </main>
+  <footer class="footer"><span>城市规划原型 · 分区、道路与公共交通互相影响</span><span id="footer-status">1× · 模拟待命</span><span>本机运行，不上传存档</span></footer>
+  <dialog id="help-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button><span class="eyebrow">HOW TO PLAN</span><h2>从街区开始规划</h2><p>用左侧工具选择分区或道路，然后点地图。道路支持按住拖动；选“地铁站”时依次点击站点即可连接线路，点击已有线路上的站点可结束当前选取。</p><p>模拟按月更新人口、岗位和出行。交通计算采用片区汇总与缓存的最短路树；在 24× 时地图按需降频绘制，不会按每个居民单独寻路。</p><button class="primary-button">知道了</button></form></dialog>
+  <script type="module" src="src/metro.js"></script>
+</body>
+</html>
