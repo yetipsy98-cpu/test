@@ -1457,7 +1457,7 @@
     if (T.tool === 'bus') {
       const bd = CM.Bus.daily(g, g.model.dayType), transportEstimate = g.draft ? g.draftEval().transportCost || 0 : 0;
       const busChoice = function (key, items) { return h('div', { class: 'seg-ctl sm bus-choice-grid' }, items.map(function (x) { return h('button', { class: T[key] === x.id ? 'on' : '', 'data-silent': '1', onclick: function () { T[key] = x.id; self.renderToolOpts(); } }, ic(x.icon, 17), h('span', null, x.name), h('small', null, x.note)); })); };
-      const finish = h('button', { class: 'btn sm primary', disabled: T.busStopFlags.filter(Boolean).length < 2 ? true : null, 'data-tip': T.busStopFlags.filter(Boolean).length < 2 ? '至少设置两个经停点后才能完成' : '按经停点和转弯点的顺序沿路网连接，并闭合成环线', onclick: function () {
+      const finish = h('button', { class: 'btn sm primary', disabled: T.busStopFlags.filter(Boolean).length < 2 ? true : null, 'data-tip': T.busStopFlags.filter(Boolean).length < 2 ? '至少设置两个经停点后才能完成' : '按经停点和转弯点的顺序沿路网连接，起点和终点作为往返端点', onclick: function () {
         const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval, T.busFare, true, T.busType, T.busDepot, T.busTerminal, T.busStopFlags);
         if (result.error) { self.toast(result.error, 'bad'); return; }
         const staged = g.stageSandboxBus(result.route);
@@ -1465,7 +1465,7 @@
         T.busDraft = []; T.busStopFlags = []; T.busPreview = null; self.renderToolOpts(); self.renderDraftbar(); self.toast(result.route.name + ' 已加入建设草案；确认后购置车辆并开通', 'good');
       } }, '完成公交线');
       const clear = h('button', { class: 'btn sm ghost', onclick: function () { T.busDraft = []; T.busStopFlags = []; T.busPreview = null; self.renderToolOpts(); } }, '清空路径');
-      el.append(hint('car', '沿已建或当前草案道路逐点画线路。选择“经停点”设置乘客上下车站；选择“转弯点”控制绕行走向，不会设站。最后按道路走向闭合环线。', '沿道路绘制公交线路'),
+      el.append(hint('car', '沿已建或当前草案道路逐点画线路。选择“经停点”设置乘客上下车站；选择“转弯点”控制绕行走向，不会设站。线路终点会沿原路返回，起终点无需相连。', '沿道路绘制公交线路'),
         finish, clear, h('div', { class: 'note' }, '交通草案施工估价：' + U.fmtMoney(transportEstimate) + ' · 新线路加入草案后可撤销；确认建设时扣款。'),
         grp('点击类型', segc(T.busPointMode, [['stop', '经停点'], ['turn', '转弯点']], function (v) { T.busPointMode = v; })),
         grp('车辆类别', busChoice('busType', [{ id: 'mini', name: '小型巴士', note: '28 座 · 社区线', icon: 'bus' }, { id: 'standard', name: '标准公交', note: '55 座 · 常规线', icon: 'bus' }, { id: 'articulated', name: '铰接公交', note: '90 座 · 干线', icon: 'tram' }])),
@@ -1474,7 +1474,7 @@
         grp('车辆数', segc(T.busBuses, [[2, '2 辆'], [4, '4 辆'], [8, '8 辆'], [12, '12 辆']], function (v) { T.busBuses = v; })),
         grp('发车间隔', segc(T.busInterval, [[5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟'], [20, '20 分钟']], function (v) { T.busInterval = v; })),
         grp('单程票价', segc(T.busFare, [[1, '1 元'], [2, '2 元'], [3, '3 元'], [4, '4 元']], function (v) { T.busFare = v; })),
-        T.busDraft.length ? h('div', { class: 'note' }, '已设置路径点 ' + T.busDraft.length + ' 个（经停 ' + T.busStopFlags.filter(Boolean).length + ' · 转弯 ' + T.busStopFlags.filter(function (x) { return !x; }).length + '）· 按道路顺序闭合为环线') : h('div', { class: 'note muted' }, '还没有路径点：请沿道路设置至少两个经停点，可在弯道补充转弯点。'),
+        T.busDraft.length ? h('div', { class: 'note' }, '已设置路径点 ' + T.busDraft.length + ' 个（经停 ' + T.busStopFlags.filter(Boolean).length + ' · 转弯 ' + T.busStopFlags.filter(function (x) { return !x; }).length + '）· 按道路顺序绘制，车辆沿原路双向往返') : h('div', { class: 'note muted' }, '还没有路径点：请沿道路设置至少两个经停点，可在弯道补充转弯点。'),
         (g.busRoutes || []).map(function (r) {
           const d = bd.routes.find(x => x.id === r.id), p = d ? Math.round(d.riders) : 0;
           const adjust = function (key, delta, min, max) { r[key] = Math.max(min, Math.min(max, (r[key] || 0) + delta)); g.touch(); self.renderToolOpts(); };
