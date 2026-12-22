@@ -1923,7 +1923,7 @@
   }
   Bus.preview = function (g, stops) {
     if (!g || !g.city || !Array.isArray(stops) || stops.length < 2) return null;
-    const city = g.city; city.updateStreets(); city.buildGraphs(); if (!city.car) return null;
+    const city = g.city; if (!city.car) { city.updateStreets(); city.buildGraphs(); } if (!city.car) return null;
     const nodes = stops.map(p => nearestNode(city, p[0], p[1])); if (nodes.some(n => n < 0)) return null;
     const pts = []; for (let k = 0; k < nodes.length; k++) { const part = pathBetween(city, nodes[k], nodes[(k + 1) % nodes.length]); if (!part) return null; for (const p of part) if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.002) pts.push(p); }
     return pts.length >= 2 ? pts : null;
