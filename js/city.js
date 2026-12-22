@@ -34,6 +34,19 @@
     }
     return income;
   };
+  City.prototype.addSandboxFacility = function (type, x, y) {
+    if (!this.emptySandbox || !['hosp', 'stadium', 'uni', 'shop', 'park'].includes(type)) return { ok: false, reason: '这种设施只能放在空白建城模式' };
+    const c = this.cellAt(x, y); if (c < 0 || this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER || this.lu[c] === LU.HILL) return { ok: false, reason: '设施需要放在可建设的陆地上' };
+    const names = { hosp: '医院', stadium: '体育场', uni: '大学', shop: '商业中心', park: '大型公园' }, id = 'sandbox_fac_' + Date.now().toString(36) + '_' + (this.planFacVer + 1);
+    this.planFac ||= []; this.planFac.push({ id: id, n: names[type], t: type, at: [x, y], y0: [CM.game?.clock?.y || CFG.START.y, CM.game?.clock?.m || 1], plan: 'player' });
+    this.planFacVer = (this.planFacVer || 0) + 1; this.version++; return { ok: true, name: names[type] };
+  };
+  City.prototype.toggleSandboxSignal = function (x, y) {
+    if (!this.emptySandbox) return { ok: false, reason: '道路规则只在空白建城模式开放' };
+    const i = (this.sandboxSignals || []).findIndex(p => U.dist(p[0], p[1], x, y) < 0.65);
+    this.sandboxSignals ||= []; if (i >= 0) this.sandboxSignals.splice(i, 1); else this.sandboxSignals.push([x, y]);
+    this.version++; this.roadVersion++; return { ok: true, enabled: i < 0 };
+  };
   City.prototype.cellAt = function (x, y) {
     const i = Math.floor(x), j = Math.floor(y);
     if (i < 0 || j < 0 || i >= this.W || j >= this.H) return -1;
@@ -1843,6 +1856,8 @@
         zoneCand.push(pick);
       }
     }
+    const signalNodes = new Set();
+    for (const p of this.sandboxSignals || []) { let best = -1, bd = 1.2; for (let v = 0; v < V; v++) { const d = U.dist(vx[v], vy[v], p[0], p[1]); if (d < bd) { bd = d; best = v; } } if (best >= 0) { forced[best] = 1; signalNodes.add(best); } }
     yield; sliceAt = performance.now();
     // 收缩路段
     const visited = new Uint8Array(nTot);
@@ -1850,7 +1865,7 @@
     const self = this;
     function walkChain(s, e0) {
       const verts = [s];
-      let cur = s, e = e0, lenM = 0, tollCost = 0, bridge = 0, guard = 0;
+      let cur = s, e = e0, lenM = 0, tollCost = 0, bridge = 0, signalDelay = 0, guard = 0;
       for (;;) {
         visited[e] = 1;
         const uv = self.edgeVerts(e);
@@ -1860,13 +1875,14 @@
         tollCost += (self.eToll[e] || 0) * edgeM / 1000;
         if (self.eBlock[e]) bridge = 1;
         verts.push(nxt);
+        if (signalNodes.has(nxt)) signalDelay += 0.42;   // 信号灯红灯与起步损失，按一个周期均值折算成分钟
         if (forced[nxt] || guard++ > 5000) break;
         let ne = -1;
         for (let k = cStart[nxt]; k < cStart[nxt + 1]; k++) if (cEdge[k] !== e) { ne = cEdge[k]; break; }
         if (ne < 0 || visited[ne]) break;
         cur = nxt; e = ne;
       }
-      links.push({ verts: verts, lenM: lenM, toll: tollCost, cls: self.eCls[e0], name: self.eName[e0], bridge: bridge });
+      links.push({ verts: verts, lenM: lenM, toll: tollCost, signalDelay: signalDelay, cls: self.eCls[e0], name: self.eName[e0], bridge: bridge });
     }
     for (let v = 0; v < V; v++) {
       if ((v & 1023) === 1023 && performance.now() - sliceAt >= sliceMs) { yield; sliceAt = performance.now(); }
@@ -1893,7 +1909,7 @@
       arcFrom[2 * k] = L.a; arcTo[2 * k] = L.b; arcFrom[2 * k + 1] = L.b; arcTo[2 * k + 1] = L.a;
       arcLen[2 * k] = arcLen[2 * k + 1] = L.lenM;
       arcCap[2 * k] = arcCap[2 * k + 1] = cap;
-      arcT0[2 * k] = arcT0[2 * k + 1] = Math.max(0.05, t0);
+      arcT0[2 * k] = arcT0[2 * k + 1] = Math.max(0.05, t0 + (L.signalDelay || 0));
       arcToll[2 * k] = arcToll[2 * k + 1] = L.toll || 0;
       outDeg[L.a]++; outDeg[L.b]++;
       // 几何
