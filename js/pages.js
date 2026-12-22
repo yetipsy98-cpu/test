@@ -1844,7 +1844,7 @@
         free || !(c.opsSub > CM.Economy.MONEY_EPS) ? null : row('bank', '其中运营补贴', U.fmtMoney(c.opsSub), 'in'),
         row('ticket', '轨道票款', '+' + U.fmtMoney(c.fare), 'in'),
         c.busFare > 0.05 ? row('car', '公交票款', '+' + U.fmtMoney(c.busFare), 'in') : null,
-        c.roadToll > 0.05 ? row('road', '道路通行费', '+' + U.fmtMoney(c.roadToll), 'in') : null,
+        c.roadToll > 0.05 ? row('car', '道路通行费', '+' + U.fmtMoney(c.roadToll), 'in') : null,
         c.crossFee > 0.05 ? row('bridge', '其中跨境附加费', U.fmtMoney(c.crossFee), 'in') : null,
         c.commerce > 0.05 ? row('bag', '车站商业（广告与租金）', '+' + U.fmtMoney(c.commerce), 'in') : null,
         free || !c.ppp ? null : row('briefcase', '政府合同（补助、付费与退还保证金）', '+' + U.fmtMoney(c.ppp), 'in'),

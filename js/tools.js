@@ -1956,8 +1956,8 @@
     return { riders: riders, rev: rev, ops: ops, net: rev - ops, routes: routes };
   };
   Bus.draw = function (ctx, R, g) {
-    const routes = g && g.busRoutes;
-    if (!routes || !routes.length || R.layerFade > 0.35) return;
+    const routes = g && g.busRoutes || [], draft = CM.tools && CM.tools.tool === 'bus' ? CM.tools.busDraft : null;
+    if ((!routes.length && !(draft && draft.length)) || R.layerFade > 0.35) return;
     for (const route of routes) {
       const pts = route.pts; if (!pts || pts.length < 2) continue;
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = route.color || '#e67e22'; ctx.globalAlpha = 0.9; ctx.lineWidth = Math.max(2, Math.min(5, R.z * 0.18));
@@ -1972,6 +1972,15 @@
         const f = (d - cum[i - 1]) / Math.max(0.001, cum[i] - cum[i - 1]), x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, y = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f, s = R.P(x, y, 0);
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, 5.2, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = route.color || '#e67e22'; ctx.beginPath(); ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (draft && draft.length) {
+      ctx.save(); ctx.globalAlpha = 0.95;
+      for (let i = 0; i < draft.length; i++) {
+        const s = R.P(draft[i][0], draft[i][1], 0); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1d4ed8'; ctx.beginPath(); ctx.arc(s.x, s.y, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 8px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), s.x, s.y);
       }
       ctx.restore();
     }

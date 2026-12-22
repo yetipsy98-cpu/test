@@ -30,7 +30,7 @@
     let income = 0;
     for (let a = 0; a < n; a++) {
       const fee = road.arcToll[a]; if (!(fee > 0)) continue;
-      for (let h = 6; h < 24; h++) income += model.arcVolAt(a, model.weights(h * 60 + 30)) * fee;
+      for (let h = 0; h < 24; h++) income += model.arcVolAt(a, model.weights(h * 60 + 30)) * fee;
     }
     return income;
   };
@@ -53,6 +53,7 @@
   City.prototype.generate = function (seed, startYear, opts) { const it = this.generateGen(seed, startYear, opts); let r = it.next(); while (!r.done) r = it.next(); };
   City.prototype.generateGen = function* (seed, startYear, opts) {
     const W = this.W, H = this.H, N = this.N, ds = (opts && opts.densityScale) || 1;
+    this.emptySandbox = !!(opts && opts.emptySandbox);
     this.seed = seed;
     // 各局独立持有随年代变化的片区规划。
     this.regions = D.regions.concat([D.defaultRegion]).map(function (r) {
@@ -95,6 +96,7 @@
       else if (D.airport && this.region[c] === airportK && startYear < D.airport.closeYear) this.lu[c] = LU.AIRPORT;
     }
     this.activateLandmarks(startYear);
+    if (this.emptySandbox) for (let c = 0; c < N; c++) if (this.lu[c] !== LU.WATER && this.lu[c] !== LU.HILL && this.lu[c] !== LU.PARK && this.lu[c] !== LU.AIRPORT) this.plan[c] = LU.RURAL;
     yield;
 
     // 开局人口与就业（估算）
@@ -2168,6 +2170,7 @@
     for (let c = 0; c < N; c++) {
       const L = this.lu[c];
       if (L === LU.WATER || L === LU.HILL || L === LU.PARK || L === LU.AIRPORT || L === LU.LANDMARK) continue;
+      if (this.emptySandbox && this.plan[c] === LU.RURAL) continue;
       if (!this.regionOpen[this.region[c]]) continue;
       const lf = this.landFrac[c] * (1 - this.taken[c]);
       if (lf <= 0.05) continue;
