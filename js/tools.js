@@ -9,7 +9,7 @@
     this.R = R; this.ui = ui;
     this.tool = 'select';
     this.zoneType = CM.LU.RES;
-    this.roadClass = 2; this.roadToll = 0; this.roadStart = null; this.facilityType = 'hosp'; this.busDraft = []; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2; this.busType = 'standard'; this.busDepot = 'local'; this.busTerminal = 'local';
+    this.roadClass = 2; this.roadToll = 0; this.roadLevel = 'surface'; this.roadStart = null; this.facilityType = 'hosp'; this.busDraft = []; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2; this.busType = 'standard'; this.busDepot = 'local'; this.busTerminal = 'local';
     this.buildType = 'underground'; this.stationSize = 'M'; this.platLen = 'M'; this.platForm = null;
     this.stationMode = 'station'; this.linkFrom = null; this.linkWidth = 'std';   // 建站工具：建车站或修换乘通道（v3.7）
     this.lineChoice = 'new';
@@ -950,7 +950,7 @@
         const c = g.city.cellAt(w.x, w.y), p = [w.x, w.y];
         if (c < 0 || g.city.landFrac[c] < 0.5 || g.city.lu[c] === CM.LU.WATER) { ui.toast('道路必须建在陆地上', 'info'); break; }
         if (!this.roadStart) { this.roadStart = p; ui.renderToolOpts(); ui.toast('起点已选，再点终点修路', 'info'); break; }
-        const result = g.stageSandboxRoad(this.roadStart, p, this.roadClass, this.roadToll);
+        const result = g.stageSandboxRoad(this.roadStart, p, this.roadClass, this.roadToll, this.roadLevel);
         if (result.error) { ui.toast(result.error, 'info'); this.roadStart = null; ui.renderToolOpts(); break; }
         this.roadStart = p;
         sfx('place'); ui.renderToolOpts(); ui.renderDraftbar();
@@ -1634,10 +1634,10 @@
     if (g.emptySandbox && CM.Fac) for (const f of CM.Fac.list(g.city)) if (f.ext) { const portal = CM.Fac.portal(f); if (!portal) continue; const p = R.P(portal.x, portal.y, 0); ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1683d8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#1683d8'; ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.font = '600 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(22,131,216,.95)'; ctx.lineWidth = 3; ctx.strokeText('城际接入', p.x, p.y - 12); ctx.fillText('城际接入', p.x, p.y - 12); ctx.restore(); }
     // 自建道路在主地图绘制层之外再画一遍，避免地面分层/后台缓存导致“修成了但看不见”。
     if (g.emptySandbox && g.city.sandboxRoads && g.city.sandboxRoads.length) for (const road of g.city.sandboxRoads) {
-      const a = R.P(road.a[0], road.a[1], 0), b = R.P(road.b[0], road.b[1], 0);
+      const zh = road.level === 'elevated' ? 0.12 : road.level === 'underground' ? -0.04 : 0, a = R.P(road.a[0], road.a[1], zh), b = R.P(road.b[0], road.b[1], zh);
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = 8; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = road.toll > 0 ? '#b7791f' : '#46515d'; ctx.lineWidth = 5; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = road.level === 'elevated' ? '#b66a20' : road.level === 'underground' ? '#7254a2' : road.toll > 0 ? '#b7791f' : '#46515d'; ctx.lineWidth = 5; if (road.level === 'underground') ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
       ctx.restore();
     }
         // 待确认的道路草案也要在地图上可见，使用虚线与亮色区分已建道路，避免“草案里有、地图上没有”。
@@ -1645,8 +1645,8 @@
       const a = R.P(road.a[0], road.a[1], 0), b = R.P(road.b[0], road.b[1], 0);
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 10; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = '#20a4d8'; ctx.lineWidth = 6; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -R.time * 18; ctx.stroke();
-      ctx.setLineDash([]); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1683b8'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = road.level === 'elevated' ? '#e4872c' : road.level === 'underground' ? '#8b6fc2' : '#20a4d8'; ctx.lineWidth = 6; ctx.setLineDash(road.level === 'underground' ? [4, 5] : [10, 6]); ctx.lineDashOffset = -R.time * 18; ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = '#fff'; ctx.strokeStyle = road.level === 'elevated' ? '#b66a20' : road.level === 'underground' ? '#7254a2' : '#1683b8'; ctx.lineWidth = 2;
       for (const p of [a, b]) { ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       ctx.restore();
     }
