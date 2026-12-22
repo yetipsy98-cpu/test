@@ -1504,7 +1504,7 @@
         h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '8px' } }, h('button', { class: 'btn sm ghost', onclick: function () { T.roadStart = null; self.renderToolOpts(); self.toast('当前道路已结束', 'info'); } }, '结束道路'), h('button', { class: 'btn sm ghost', onclick: function () { T.roadStart = null; self.renderToolOpts(); self.toast('起点已取消', 'info'); } }, '取消起点')));
     } else if (T.tool === 'facility') {
       el.append(hint('building', '选择医院、体育场、大学、商业中心或大型公园，再点击可建设的陆地。设施会成为城市目的地。', '选择公共设施后点陆地放置'),
-        grp('设施类型', segc(T.facilityType, [['hosp', '医院'], ['stadium', '体育场'], ['uni', '大学'], ['shop', '商业中心'], ['park', '大型公园'], ['busdepot', '公交车场', '设置公交车辆停放与始发设施'], ['busterminal', '巴士总站', '设置公交终到与换乘枢纽'], ['tollgate', '道路收费站', '建在道路上，之后选中设置每次通行费']], function (v) { T.facilityType = v; })));
+        grp('设施类型', segc(T.facilityType, [['hosp', '医院'], ['stadium', '体育场'], ['uni', '大学'], ['shop', '商业中心'], ['park', '大型公园'], ['busdepot', '公交车场', '设置公交车辆停放与始发设施'], ['busterminal', '巴士总站', '设置公交终到与换乘枢纽'], ['metrodepot', '地铁车辆基地', '车辆停放与非运营联络线的起终点'], ['tollgate', '道路收费站', '建在道路上，之后选中设置每次通行费']], function (v) { T.facilityType = v; })));
     } else if (T.tool === 'signal') {
       el.append(hint('car', '点击道路交叉口设置或移除信号灯。信号灯增加路口平均等待时间，并进入道路通行评价。', '点道路交叉口开关信号灯'),
         h('div', { class: 'note' }, '已设置信号灯：' + ((g.city.sandboxSignals || []).length) + ' 处'));
