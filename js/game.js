@@ -83,6 +83,22 @@
       lp(0.06, '准备地图');
       yield* g.city.generateGen(g.seed, g.clock.y, { emptySandbox: !!opts.emptySandbox });
       g.emptySandbox = !!opts.emptySandbox;
+      if (g.emptySandbox) {
+        // Four no-cost access stubs are part of the map edge connection, ready for later roads to snap onto.
+        const gates = (D.facilities || []).filter(function (f) { return String(f.id || '').startsWith('sandbox_gate_'); });
+        let added = 0;
+        for (const f of gates) {
+          const suffix = f.id.slice(-1), inward = suffix === 'n' ? [0, 1] : suffix === 's' ? [0, -1] : suffix === 'e' ? [-1, 0] : [1, 0];
+          const tangent = [inward[1], -inward[0]], base = f.at.slice();
+          for (const offset of [0, -2, 2, -4, 4, -6, 6, -8, 8]) {
+            const a = [base[0] + tangent[0] * offset, base[1] + tangent[1] * offset];
+            const b = [a[0] + inward[0] * 7, a[1] + inward[1] * 7];
+            const result = g.city.addSandboxRoad(a, b, 2, 0, 'surface');
+            if (result.ok) { f.at = a; added++; break; }
+          }
+        }
+        if (added) { g.city.updateStreets(); g.city.buildGraphs(); }
+      }
       lp(0.2, '生成城市与道路');
       g.model = new CM.Model(g.city, { deferDemand: true });
       g.model.habitAge = Game.habitAge(g);
