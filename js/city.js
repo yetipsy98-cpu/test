@@ -1857,7 +1857,7 @@
       }
     }
     const signalNodes = new Set();
-    for (const p of this.sandboxSignals || []) { let best = -1, bd = 1.2; for (let v = 0; v < V; v++) { const d = U.dist(vx[v], vy[v], p[0], p[1]); if (d < bd) { bd = d; best = v; } } if (best >= 0) { forced[best] = 1; signalNodes.add(best); } }
+    for (const p of this.sandboxSignals || []) { let best = -1, bd = 1.2; const ix = Math.round(p[0]), iy = Math.round(p[1]); for (let y = Math.max(0, iy - 1); y <= Math.min(this.H, iy + 1); y++) for (let x = Math.max(0, ix - 1); x <= Math.min(this.W, ix + 1); x++) { const v = y * VW + x, d = U.dist(vx[v], vy[v], p[0], p[1]); if (d < bd) { bd = d; best = v; } } if (best >= 0) { forced[best] = 1; signalNodes.add(best); } }
     yield; sliceAt = performance.now();
     // 收缩路段
     const visited = new Uint8Array(nTot);
@@ -1865,7 +1865,7 @@
     const self = this;
     function walkChain(s, e0) {
       const verts = [s];
-      let cur = s, e = e0, lenM = 0, tollCost = 0, bridge = 0, signalDelay = 0, guard = 0;
+      let cur = s, e = e0, lenM = 0, tollCost = 0, bridge = 0, signalDelay = signalNodes.has(s) ? 0.42 : 0, guard = 0;
       for (;;) {
         visited[e] = 1;
         const uv = self.edgeVerts(e);
