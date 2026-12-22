@@ -1773,7 +1773,7 @@
     // ---- 汽车 ----
     // New pedestrian streets often leave the car graph exactly unchanged. Compare
     // all effective inputs instead of rebuilding contraction, snapping and OD links.
-    const prior = this._carInputs;
+    const prior = this._carInputs, signalKey = (this.sandboxSignals || []).map(p => p[0].toFixed(3) + ',' + p[1].toFixed(3)).sort().join(';');
     const sg = CFG.road.signal || {}, rules = CFG.CELL_M + '|' + CFG.ZONE + '|' + CFG.road.speed.join(',') + '|' + CFG.road.cap.join(',') + '|' + [sg.main, sg.minor, sg.fw].join(',');
     let same = !!(this.car && prior && prior.rules === rules && prior.ways === this.roadWays && prior.cls.length === nTot && prior.vx.length === V);
     if (same) for (let v = 0; v < V; v++) if (prior.vx[v] !== vx[v] || prior.vy[v] !== vy[v]) { same = false; break; }
@@ -1793,7 +1793,7 @@
       return true;
     }.bind(this);
     const detOf = function (e, c) { return c < 3 ? eDet[e] : 0; };
-    if (same && (!prior.det || !prior.toll)) same = false;
+    if (same && (!prior.det || !prior.toll || prior.signalKey !== signalKey)) same = false;
     if (same) for (let e = 0; e < nTot; e++) {
       const c = this.eCls[e], active = carOn(e, c);
       if (prior.cls[e] !== (active ? c : 0) || prior.name[e] !== (active ? this.eName[e] : 0) || prior.block[e] !== (active ? this.eBlock[e] : 0) || prior.det[e] !== (active ? Math.fround(detOf(e, c)) : 0) || prior.toll[e] !== (active ? Math.fround(this.eToll[e] || 0) : 0)) { same = false; break; }
@@ -1959,7 +1959,7 @@
         }
       }
     }
-    const inputs = { rules: rules, ways: this.roadWays, vx: Float64Array.from(vx), vy: Float64Array.from(vy), cls: new Uint8Array(nTot), name: new Int32Array(nTot), block: new Uint8Array(nTot), det: new Float32Array(nTot), toll: new Float32Array(nTot) };
+    const inputs = { rules: rules, signalKey: signalKey, ways: this.roadWays, vx: Float64Array.from(vx), vy: Float64Array.from(vy), cls: new Uint8Array(nTot), name: new Int32Array(nTot), block: new Uint8Array(nTot), det: new Float32Array(nTot), toll: new Float32Array(nTot) };
     for (let e = 0; e < nTot; e++) {
       const c = this.eCls[e];
       if (!carOn(e, c)) continue;
