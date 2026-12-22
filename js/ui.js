@@ -1457,9 +1457,11 @@
     if (T.tool === 'bus') {
       const bd = CM.Bus.daily(g, g.model.dayType);
       const finish = h('button', { class: 'btn sm primary', disabled: T.busDraft.length < 2 ? true : null, 'data-tip': T.busDraft.length < 2 ? '至少设置两个公交站后才能完成' : '按道路最短路径连接为公交环线', onclick: function () {
-        const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval, T.busFare);
+        const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval, T.busFare, true);
         if (result.error) { self.toast(result.error, 'bad'); return; }
-        T.busDraft = []; T.busPreview = null; self.renderToolOpts(); self.toast(result.route.name + ' 已接入道路运行', 'good');
+        const staged = g.stageSandboxBus(result.route);
+        if (staged.error) { self.toast(staged.error, 'bad'); return; }
+        T.busDraft = []; T.busPreview = null; self.renderToolOpts(); self.renderDraftbar(); self.toast(result.route.name + ' 已加入建设草案；确认后购置车辆并开通', 'good');
       } }, '完成公交线');
       const clear = h('button', { class: 'btn sm ghost', onclick: function () { T.busDraft = []; T.busPreview = null; self.renderToolOpts(); } }, '清空站点');
       el.append(hint('car', '依次点击道路附近设置公交站；完成后按最短道路路径连接成环线。', '依次点道路设站，完成后生成公交环线'),
@@ -1677,7 +1679,7 @@
     this._dbKey = key; this._dbEval = ev;
     bar.classList.remove('hidden');
     bar.innerHTML = '';
-    const self = this, n = ev.changes.add.length + ev.changes.mod.length + ev.changes.del.length;
+    const self = this, n = ev.changes.add.length + ev.changes.mod.length + ev.changes.del.length + (ev.transportCount || 0);
     bar.append.apply(bar, [
       h('div', { class: 'db-summary' },
         h('button', { class: 'db-main', 'data-tip': '查看草案详情：变更、费用与效果预测', onclick: function () { self.openPage('build', null, { root: true }); } },
@@ -1686,8 +1688,8 @@
         ev.warnings.length && !ev.conflicts.length ? h('button', { class: 'cfbadge warn', 'data-tip': '查看提示', onclick: function () { self.open['dr-warn'] = true; self.openPage('build', null, { root: true }); } }, ic('warn'), ev.warnings.length) : null,
         this.archaeoChip(g, ev)),
       h('span', { class: 'db-sep' }),
-      h('button', { class: 'iconbtn', 'data-tip': '撤销', 'data-act': 'build.undo', onclick: function () { self.undo(); }, disabled: !g.draft.undo.length }, ic('undo')),
-      h('button', { class: 'iconbtn', 'data-tip': '重做', 'data-act': 'build.redo', onclick: function () { self.redo(); }, disabled: !g.draft.redo.length }, ic('redo')),
+      h('button', { class: 'iconbtn', 'data-tip': '撤销', 'data-act': 'build.undo', onclick: function () { self.undo(); }, disabled: !(g.draft.undo.length || g.draft.transportUndo?.length) }, ic('undo')),
+      h('button', { class: 'iconbtn', 'data-tip': '重做', 'data-act': 'build.redo', onclick: function () { self.redo(); }, disabled: !(g.draft.redo.length || g.draft.transportRedo?.length) }, ic('redo')),
       h('button', { class: 'btn sm ghost danger', 'data-tip': '放弃全部修改（不产生费用）', onclick: function () { self.discardDraft(); } }, '放弃'),
       h('button', { class: 'btn sm primary', 'aria-label': '确认建设', 'data-tip': can.ok ? '确认后立即建成并投入运营' : can.reason, 'data-act': can.ok ? 'build.confirm' : null, disabled: !can.ok, onclick: function () { self.confirmDraft(); } }, ic('hammer'), h('span', { class: 'full-label' }, '确认建设'), h('span', { class: 'tb-short', 'aria-hidden': 'true' }, 'Build'))
     ].filter(Boolean));
@@ -2461,7 +2463,7 @@
       if (!ev.items.length) box.appendChild(h('div', { class: 'note' }, '本次修改不产生费用（拆除与小范围调整免费）。'));
       const nDem = self.R.demolitionBoxes().boxes.length;
       if (nDem) box.appendChild(h('div', { class: 'callout warn', style: { marginTop: '6px' } }, '将拆除房屋 ' + nDem + ' 栋，地图上以红色标出。'));
-      box.appendChild(h('div', { class: 'note', style: { marginTop: '6px' } }, g.econ.isFree() ? '自由建造：资金不限。' : '当前资金 ' + U.fmtMoney(g.econ.funds) + '。'));
+      box.appendChild(h('div', { class: 'note', style: { marginTop: '6px' } }, g.emptySandbox ? '沙盒建设资金剩余 ' + U.fmtMoney(g.sandboxFunds || 0) + '。道路与公交只在确认草案后扣款。' : (g.econ.isFree() ? '自由建造：资金不限。' : '当前资金 ' + U.fmtMoney(g.econ.funds) + '。')));
       return box;
     }, false, 'coin'));
     if (ev.warnings.length) {
