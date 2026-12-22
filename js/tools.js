@@ -9,7 +9,7 @@
     this.R = R; this.ui = ui;
     this.tool = 'select';
     this.zoneType = CM.LU.RES;
-    this.roadClass = 2; this.roadToll = 0; this.roadStart = null; this.facilityType = 'hosp'; this.busDraft = []; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2;
+    this.roadClass = 2; this.roadToll = 0; this.roadStart = null; this.facilityType = 'hosp'; this.busDraft = []; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2; this.busType = 'standard'; this.busDepot = 'local'; this.busTerminal = 'local';
     this.buildType = 'underground'; this.stationSize = 'M'; this.platLen = 'M'; this.platForm = null;
     this.stationMode = 'station'; this.linkFrom = null; this.linkWidth = 'std';   // 建站工具：建车站或修换乘通道（v3.7）
     this.lineChoice = 'new';
@@ -1971,16 +1971,16 @@
     const pts = []; for (let k = 0; k < nodes.length; k++) { const part = pathBetween(city, nodes[k], nodes[(k + 1) % nodes.length]); if (!part) return null; for (const p of part) if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.002) pts.push(p); }
     return pts.length >= 2 ? pts : null;
   };
-  Bus.make = function (g, stops, buses, interval, fare) {
+  Bus.make = function (g, stops, buses, interval, fare, stageOnly, busType, depotType, terminalType) {
     const city = planningCity(g);
     if (!g.econ.isFree()) return { error: '公交自由建造目前只在沙盒模式开放' };
     if (stops.length < 2) return { error: '至少需要两个站点，并确保站点接入道路' };
     const pts = Bus.preview(g, stops);
     if (!pts) return { error: '站点之间没有连通道路，请先把道路接起来，并确认站点贴近道路' };
     if (pts.length < 2) return { error: '公交路线太短' };
-    const route = { id: 'bus_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '公交 ' + ((g.busRoutes || []).length + 1) + '号线',
-      stops: stops.map(p => [p[0], p[1]]), pts: pts, buses: Math.max(1, Math.min(30, buses | 0)), interval: Math.max(2, Math.min(60, interval | 0)), fare: Math.max(0, Number(fare) || CFG.fareDefault.flat) };
-    g.busRoutes ||= []; g.busRoutes.push(route); g.touch();
+    const plannedRoutes = stageOnly && g.draft ? g.draft.busRoutes : g.busRoutes || [], route = { id: 'bus_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '公交 ' + (plannedRoutes.length + 1) + '号线',
+      stops: stops.map(p => [p[0], p[1]]), pts: pts, buses: Math.max(1, Math.min(30, buses | 0)), interval: Math.max(2, Math.min(60, interval | 0)), fare: Math.max(0, Number(fare) || CFG.fareDefault.flat), busType: ['mini', 'standard', 'articulated'].includes(busType) ? busType : 'standard', depotType: depotType || 'local', terminalType: terminalType || 'local', depotStop: 0, terminalStop: stops.length - 1 };
+    if (!stageOnly) { g.busRoutes ||= []; g.busRoutes.push(route); g.touch(); }
     return { route: route };
   };
 
@@ -2011,13 +2011,13 @@
       refreshCatchment(city, r, g.clock.y);
       const lengthKm = routeLengthKm(r), buses = Math.max(1, r.buses | 0), desired = Math.max(2, r.interval | 0);
       const cycleMin = Math.max(1, lengthKm * 6), headway = Math.max(desired, cycleMin / buses);
-      const departures = 2 * serviceHours * 60 / headway, capacity = departures * 55;
+      const departures = 2 * serviceHours * 60 / headway, seats = { mini: 28, standard: 55, articulated: 90 }[r.busType || 'standard'] || 55, capacity = departures * seats;
       const metroShare = daily && Number.isFinite(daily.metroShare) ? daily.metroShare : 0;
       const weekend = dt === 'we' ? 0.62 : 1;
       const demand = (r.catchPop * 0.075 + r.catchJobs * 0.045) * weekend * (1 - 0.32 * metroShare);
       const pax = Math.min(capacity, demand), fare = Number(r.fare) || CM.CFG.fareDefault.flat;
-      const km = departures * lengthKm, perKm = (CM.CFG.ops.carKmCost || 0.0009) * 20000;
-      const income = pax * fare, cost = km * perKm;
+      const km = departures * lengthKm, perKm = (CM.CFG.ops.carKmCost || 0.0009) * 20000, busCostK = { mini: 0.8, standard: 1, articulated: 1.45 }[r.busType || 'standard'];
+      const income = pax * fare, cost = km * perKm * busCostK;
       riders += pax; rev += income; ops += cost;
       routes.push({ id: r.id, riders: pax, capacity: capacity, income: income, cost: cost, net: income - cost, lengthKm: lengthKm, headway: headway, busKm: km });
     }
