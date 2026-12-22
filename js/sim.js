@@ -1373,6 +1373,20 @@
   // 票价（v2.1 第二轮）：统一票价（flat）或按里程计费（dist：起步价 flat 含 km0 公里，之后每 step 公里加 inc，最高 cap，0 为不封顶）。
   // 里程取所选进出站之间的地铁乘车距离，换乘不另收费；统一票价时 inc 为 0，与原来的计算逐位相同
   Model.prototype.fareFor = function () { return this.fare.flat; };
+  // Per-line metro tickets: retain each line's price and use a segment-weighted network average in the mode-choice model.
+  Model.networkFare = function (net, base) {
+    if (!net || !net.lines) return Object.assign({}, base || CFG.fareDefault);
+    const rows = []; let hasOverride = false;
+    for (const id of Object.keys(net.lines)) {
+      const line = net.lines[id], segs = CM.Metro.lineSegs(net, id);
+      if (!segs.length) continue;
+      const custom = Number.isFinite(line.fare); if (custom) hasOverride = true;
+      rows.push({ fare: custom ? line.fare : (base && base.flat || CFG.fareDefault.flat), weight: Math.max(1, segs.length) });
+    }
+    if (!rows.length || !hasOverride) return Object.assign({}, base || CFG.fareDefault);
+    const total = rows.reduce(function (s, r) { return s + r.weight; }, 0), flat = rows.reduce(function (s, r) { return s + r.fare * r.weight; }, 0) / Math.max(1, total);
+    return Object.assign({}, base || CFG.fareDefault, { mode: 'flat', flat: flat, inc: 0, cap: 0 });
+  };
   Model.fareParams = function (f) {
     const d = f && f.mode === 'dist';
     return { km0: d ? f.km0 : 0, step: d ? f.step : 1, inc: d ? f.inc : 0, cap: d ? f.cap : 0 };
