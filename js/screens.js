@@ -288,7 +288,7 @@
             btn.setAttribute('aria-expanded', 'true');
             snd('open');
           } },
-          h('span', { class: 'badge b-teal' }, ic('sparkle')), h('span', { class: 'grow' }, h('b', null, '自由建造'), desc), ic('chev', 16));
+          h('span', { class: 'badge b-teal' }, ic('sparkle')), h('span', { class: 'grow' }, h('b', null, mp.kind === 'sandbox' ? '空白建城设置' : '自由建造'), desc), ic('chev', 16));
         pop.addEventListener('click', function (e) {
           if (e.target !== pop) return;
           const r = pop.getBoundingClientRect();
@@ -346,7 +346,7 @@
       // 开始方式：经营挑战（主按钮）、自由建造（弹出选项）、继续、读取存档
       const acts = h('div', { class: 'ms2-acts' });
       if (mp.tutorial) acts.appendChild(modeBtn('free', 'play', 'b-teal', '开始教程', '主线 15 步、约 15 分钟：规划、管理与经营（不限资金）', true));
-      else if (mp.kind === 'sandbox') acts.appendChild(modeBtn('free', 'play', 'b-teal', '开始空白建城', '资金不限 · 先接入城际交通、修路、划用地，城市会逐步发展', true));
+      else if (mp.kind === 'sandbox') acts.appendChild(freeParts());
       else {
         const ch = modeBtn('challenge', 'trophy', 'b-gold', '经营挑战', '初始资金 ' + U.fmtMoney(mp.cfg.economy.startFunds, undefined, mp.cfg.money), true);
         ch.dataset.tip = '新游戏 · 拨款随城市经济变化'; acts.appendChild(ch);
