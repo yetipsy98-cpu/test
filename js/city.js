@@ -16,7 +16,7 @@
     this.W = CFG.W; this.H = CFG.H; this.N = this.W * this.H;
     this.VW = this.W + 1; this.VH = this.H + 1; this.V = this.VW * this.VH;
     this.version = 0; this.roadVersion = 0; this.roadGrowthVersion = 0;
-    this.sandboxRoads = []; this.sandboxSignals = []; this.sandboxRoadStreetBase = Object.create(null); this.planFac = []; this.planFacVer = 0; this.planPreview = new Uint8Array(this.N);
+    this.sandboxRoads = []; this.sandboxSignals = []; this.sandboxRoadStreetBase = Object.create(null); this.planFac = []; this.planFacVer = 0; this.planPreview = new Uint8Array(this.N); this.planDistrict = new Uint16Array(this.N); this.planDistricts = [];
     this.lockVer = 0;        // 区域开放状态（可建设范围缓存，见 lockState）
     this.geoVer = 0;         // 线路几何依赖的城市数据（水面、铁路、地标、机场）：月度增长不变，线路几何不必每月重算
     this.dirty = new Set();
@@ -62,6 +62,24 @@
     if (i < 0 || j < 0 || i >= this.W || j >= this.H) return -1;
     return j * this.W + i;
   };
+  City.prototype.createPlanDistrict = function (name, landUse) {
+    if (!this.emptySandbox) return { ok: false, reason: '新区命名只在空白建城模式开放' };
+    name = String(name || '').trim().slice(0, 24);
+    if (!name) return { ok: false, reason: '请输入新区名称' };
+    if (this.planDistricts.some(d => d.name === name)) return { ok: false, reason: '新区名称已存在' };
+    const id = this.planDistricts.reduce((m, d) => Math.max(m, d.id || 0), 0) + 1;
+    this.planDistricts.push({ id: id, name: name, use: landUse });
+    this.version++;
+    return { ok: true, id: id, name: name };
+  };
+  City.prototype.planDemand = function (year) {
+    const total = this.totals(), y = Number.isFinite(year) ? year : CFG.START.y;
+    const popTarget = U.interp(CFG.growth.popCurve, y + 1 / 12);
+    const jobsTarget = popTarget * U.interp(CFG.growth.jobsRatio, y + 1 / 12);
+    const people = Math.max(0, popTarget - total.pop), jobs = Math.max(0, jobsTarget - total.jobs);
+    return { people: people, commercial: jobs * 0.55, industrial: jobs * 0.45, jobs: jobs };
+  };
+
   City.prototype.zoneOf = function (c) {
     const Z = CFG.ZONE;
     const i = c % this.W, j = (c / this.W) | 0;
@@ -2142,7 +2160,7 @@
   };
 
   // 玩家规划：设置空地未来用地，并立即在地图上显示。已有人口/岗位的地块保留现状，规划在后续更新与重新开发时生效。
-  City.prototype.zoneCell = function (c, landUse) {
+  City.prototype.zoneCell = function (c, landUse, districtId) {
     if (!Number.isInteger(c) || c < 0 || c >= this.N) return { ok: false, reason: '请在地图范围内规划' };
     if (![LU.RURAL, LU.RES, LU.COM, LU.IND, LU.MIX, LU.PARK].includes(landUse)) return { ok: false, reason: '这个用地类型不可规划' };
     if (this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER || this.lu[c] === LU.HILL || this.lu[c] === LU.AIRPORT || this.lu[c] === LU.LANDMARK || this.protectedId[c]) {
@@ -2150,6 +2168,7 @@
     }
     const same = this.plan[c] === landUse;
     this.plan[c] = landUse; this.planPreview ||= new Uint8Array(this.N); this.planPreview[c] = 1;
+    if (this.planDistrict) this.planDistrict[c] = Number.isInteger(districtId) && this.planDistricts.some(d => d.id === districtId) ? districtId : 0;
     if (this.pop[c] + this.jobs[c] < 80) this.lu[c] = landUse;
     this.dirty.add(c);
     this.version++;
@@ -2549,6 +2568,8 @@
       sandboxSignals: this.sandboxSignals && this.sandboxSignals.length ? this.sandboxSignals : undefined,
       sandboxRoadStreetBase: this.sandboxRoadStreetBase && Object.keys(this.sandboxRoadStreetBase).length ? this.sandboxRoadStreetBase : undefined,
       planFac: this.planFac && this.planFac.length ? this.planFac : undefined,
+      planDistrict: this.planDistrict && this.planDistrict.some(v => v) ? U.packTyped(this.planDistrict, 'u16') : undefined,
+      planDistricts: this.planDistricts && this.planDistricts.length ? this.planDistricts : undefined,
       pop: U.packTyped(this.pop, 'f32'), jobs: U.packTyped(this.jobs, 'f32'), bh: U.packTyped(this.bh, 'f32'),
       taken: U.packTyped(this.taken, 'f32'), lu: U.packTyped(this.lu, 'u8'), street: U.packTyped(this.street, 'u8'),
       urbanYear: U.packTyped(this.urbanYear, 'u16'),
@@ -2598,9 +2619,11 @@
     this.sandboxSignals = Array.isArray(s.sandboxSignals) ? s.sandboxSignals.filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) : [];
     this.sandboxRoadStreetBase = Object.assign(Object.create(null), s.sandboxRoadStreetBase || {});
     this.planFac = Array.isArray(s.planFac) ? s.planFac.filter(f => f && typeof f.t === 'string' && Array.isArray(f.at)) : []; this.planFacVer = this.planFac.length;
+    this.planDistricts = Array.isArray(s.planDistricts) ? s.planDistricts.filter(d => d && Number.isInteger(d.id) && d.id > 0 && typeof d.name === 'string') : [];
     this.lockRuleOld = (s.lockRule || 1) < 3; this.lockVer++; this._lk = null;
     const N = this.N;
     const chk = function (a, n) { if (a.length !== n) throw new Error('城市数据尺寸不符'); return a; };
+    this.planDistrict = s.planDistrict ? chk(U.unpackTyped(s.planDistrict), N) : new Uint16Array(N);
     this.pop = chk(U.unpackTyped(s.pop), N); this.jobs = chk(U.unpackTyped(s.jobs), N); this.bh = chk(U.unpackTyped(s.bh), N);
     this.taken = chk(U.unpackTyped(s.taken), N); this.lu = chk(U.unpackTyped(s.lu), N); this.street = chk(U.unpackTyped(s.street), N);
     for (const r of this.sandboxRoads) { if (!Array.isArray(r.cells)) { const n = Math.max(2, Math.ceil(U.dist(r.a[0], r.a[1], r.b[0], r.b[1]) * 8)), cells = new Set(); for (let k = 0; k <= n; k++) { const t = k / n, cc = this.cellAt(r.a[0] + (r.b[0] - r.a[0]) * t, r.a[1] + (r.b[1] - r.a[1]) * t); if (cc >= 0) cells.add(cc); } r.cells = Array.from(cells); for (const cc of cells) if (!Object.hasOwn(this.sandboxRoadStreetBase, cc)) this.sandboxRoadStreetBase[cc] = 0; } }
