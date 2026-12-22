@@ -1497,7 +1497,7 @@
         h('div', { class: 'note' }, '交通草案施工估价：' + U.fmtMoney(transportEstimate) + ' · 确认建设时扣款；撤销或放弃不扣款。'));
     } else if (T.tool === 'facility') {
       el.append(hint('building', '选择医院、体育场、大学、商业中心或大型公园，再点击可建设的陆地。设施会成为城市目的地。', '选择公共设施后点陆地放置'),
-        grp('设施类型', segc(T.facilityType, [['hosp', '医院'], ['stadium', '体育场'], ['uni', '大学'], ['shop', '商业中心'], ['park', '大型公园']], function (v) { T.facilityType = v; })));
+        grp('设施类型', segc(T.facilityType, [['hosp', '医院'], ['stadium', '体育场'], ['uni', '大学'], ['shop', '商业中心'], ['park', '大型公园'], ['busdepot', '公交车场', '设置公交车辆停放与始发设施'], ['busterminal', '巴士总站', '设置公交终到与换乘枢纽']], function (v) { T.facilityType = v; })));
     } else if (T.tool === 'signal') {
       el.append(hint('car', '点击道路交叉口设置或移除信号灯。信号灯增加路口平均等待时间，并进入道路通行评价。', '点道路交叉口开关信号灯'),
         h('div', { class: 'note' }, '已设置信号灯：' + ((g.city.sandboxSignals || []).length) + ' 处'));
