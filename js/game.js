@@ -81,6 +81,7 @@
       g.model.setNetwork(g.compiled);
       lp(0.3, '建立交通模型');
       g.econ = new CM.Economy(g.mode, g.clock.y, g.clock.m);
+      if (g.emptySandbox) g.sandboxFunds = CFG.economy.startFunds || 300000;
       if (CM.Guangfo && !opts.emptySandbox) CM.Guangfo.seed(g.econ);
       g.model.fare = g.econ.fare; g.model.crossFee = g.econ.cross;
       g.tasks = new CM.Tasks();
@@ -881,10 +882,35 @@
   // ---------------- 建设草案 ----------------
   Game.prototype.ensureDraft = function () {
     if (!this.draft) {
-      this.draft = { net: M.clone(this.net), base: M.netBase(this.net), undo: [], redo: [], ver: 1, evalVer: -1, eval: null, compiled: null, compVer: -1, pred: { state: 'idle' } };
+      const roads = M.clone(this.city.sandboxRoads || []), busRoutes = M.clone(this.busRoutes || []);
+      this.draft = { net: M.clone(this.net), base: M.netBase(this.net), roads: roads, busRoutes: busRoutes,
+        roadBaseCount: roads.length, busBaseCount: busRoutes.length, transportUndo: [], transportRedo: [],
+        undo: [], redo: [], ver: 1, evalVer: -1, eval: null, compiled: null, compVer: -1, pred: { state: 'idle' } };
       this.emit('draft');
     }
     return this.draft;
+  };
+  Game.prototype.editTransportPlan = function (fn) {
+    if (!this.emptySandbox) return { error: '道路与公交建设草案仅在空白建城模式开放' };
+    const d = this.ensureDraft(), snap = JSON.stringify({ roads: d.roads, busRoutes: d.busRoutes });
+    let result;
+    try { result = fn(d); } catch (e) { return { error: '草案没有改变：' + e.message }; }
+    if (result && result.error) return result;
+    d.transportUndo.push(snap); if (d.transportUndo.length > 120) d.transportUndo.shift(); d.transportRedo = [];
+    d.ver++; d.evalVer = -1; this.invalidatePrediction(); this.emit('draft'); return result || {};
+  };
+  Game.prototype.stageSandboxRoad = function (a, b, cls, toll) {
+    if (!this.emptySandbox || !Array.isArray(a) || !Array.isArray(b)) return { error: '道路只能加入空白建城草案' };
+    const c0 = this.city, len = U.dist(a[0], a[1], b[0], b[1]);
+    if (len < 0.08) return { error: '道路太短，请拉开起终点' };
+    const n = Math.max(2, Math.ceil(len * 8));
+    for (let k = 0; k <= n; k++) { const t = k / n, i = c0.cellAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (i < 0 || c0.landFrac[i] < 0.5 || c0.lu[i] === CM.LU.WATER) return { error: '道路必须全程建在可建设陆地上' }; }
+    const road = { id: 'road_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), a: [a[0], a[1]], b: [b[0], b[1]], cls: [1, 2, 3, 4].includes(cls) ? cls : 2, toll: Math.max(0, Number(toll) || 0), planned: true };
+    return this.editTransportPlan(d => { d.roads.push(road); });
+  };
+  Game.prototype.stageSandboxBus = function (route) {
+    if (!this.emptySandbox || !route || !Array.isArray(route.pts) || route.pts.length < 2) return { error: '公交线路数据无效' };
+    return this.editTransportPlan(d => { const planned = M.clone(route); planned.planned = true; planned.name = '公交 ' + (d.busRoutes.length + 1) + '号线'; d.busRoutes.push(planned); });
   };
   // 草案与正式线网对齐（v3.9 玩家反馈：广佛地图「吞线」）：正式线网里有、草案开始时还没有的车站与轨道补进草案，
   // 不会显示成「拆除」、画成虚线，确认时也不会被删掉；撤销、重做记录一并补上。补了东西返回 true
