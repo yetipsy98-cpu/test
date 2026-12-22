@@ -1140,6 +1140,7 @@
         this.impactReport = { status: 'waiting', at: [this.clock.y, this.clock.m] };
       }
     }
+    this.model.fare = CM.Model.networkFare(this.net, this.econ.fare); this.model.wake(2);
     if (this.emptySandbox) {
       for (const road of (d.roads || []).slice(d.roadBaseCount || 0)) {
         const built = this.city.addSandboxRoad(road.a, road.b, road.cls, road.toll, road.level);
