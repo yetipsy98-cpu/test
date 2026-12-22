@@ -1683,7 +1683,7 @@
   };
 
   // 沙盒道路：玩家按路网格线建造，直接进入城市汽车图。
-  City.prototype.addSandboxRoad = function (a, b, cls, tollRate) {
+  City.prototype.addSandboxRoad = function (a, b, cls, tollRate, level) {
     if (!Array.isArray(a) || !Array.isArray(b) || ![1, 2, 3, 4].includes(cls)) return { ok: false, reason: '道路参数无效' };
     const length = U.dist(a[0], a[1], b[0], b[1]);
     if (length < 0.08) return { ok: false, reason: '道路太短，请拉开起终点' };
@@ -1696,7 +1696,7 @@
     const cells = new Set();
     for (let k = 0; k <= samples; k++) { const t = k / samples, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, c = this.cellAt(x, y); if (c >= 0) cells.add(c); }
     for (const c of cells) { if (!Object.hasOwn(this.sandboxRoadStreetBase, c)) this.sandboxRoadStreetBase[c] = this.street[c] || 0; this.street[c] = 1; }
-    this.sandboxRoads.push({ a: [a[0], a[1]], b: [b[0], b[1]], cells: Array.from(cells), cls: cls, toll: Math.max(0, Number(tollRate) || 0) });
+    this.sandboxRoads.push({ a: [a[0], a[1]], b: [b[0], b[1]], cells: Array.from(cells), cls: cls, toll: Math.max(0, Number(tollRate) || 0), level: ['surface', 'underground', 'elevated'].includes(level) ? level : 'surface' });
     this.version++; this.roadVersion++;
     return { ok: true };
   };
@@ -1732,7 +1732,8 @@
         const e = hd <= vd ? he : ve;
         const roadCls = Math.max(2, r.cls); // 玩家建的支路也允许汽车和公交通行
         if (!block[e] && cls[e] < roadCls) cls[e] = roadCls;
-        if (!block[e] && r.toll > this.eToll[e]) this.eToll[e] = r.toll;
+        const edgeToll = (r.toll || 0) * CFG.CELL_M / 1000; // toll is configured per km; charge each graph edge by its actual cell length
+        if (!block[e] && edgeToll > this.eToll[e]) this.eToll[e] = edgeToll;
       }
     }
     this.syncSandboxRoadVisuals();
@@ -1747,7 +1748,7 @@
     const built = new Uint8Array(base + this.sandboxRoads.length); built.set(this.roadsBuilt.subarray(0, base));
     for (let i = 0; i < this.sandboxRoads.length; i++) {
       const r = this.sandboxRoads[i], p = Float32Array.from([r.a[0], r.a[1], r.b[0], r.b[1]]), name = '自建道路 ' + (i + 1);
-      const group = { name: name, cls: Math.max(2, r.cls | 0), flags: 0, ways: [p], bbox: CM.Geo.bbox(p), year: CFG.START.y, sim: true, player: true, toll: r.toll || 0 };
+      const group = { name: name, cls: Math.max(2, r.cls | 0), flags: 0, ways: [p], bbox: CM.Geo.bbox(p), year: CFG.START.y, sim: true, player: true, toll: r.toll || 0, level: r.level || 'surface' };
       const gi = this.roadGroups.length; this.roadGroups.push(group); this.roadWays.push({ g: gi, p: p, bbox: group.bbox }); this.roadNames.push(name); built[gi] = 1;
     }
     this.roadsBuilt = built;
