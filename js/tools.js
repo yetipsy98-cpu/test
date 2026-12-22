@@ -2003,8 +2003,8 @@
     return { riders: riders, rev: rev, ops: ops, net: rev - ops, routes: routes };
   };
   Bus.draw = function (ctx, R, g) {
-    const routes = g && g.busRoutes || [], draft = CM.tools && CM.tools.tool === 'bus' ? CM.tools.busDraft : null;
-    if ((!routes.length && !(draft && draft.length)) || R.layerFade > 0.35) return;
+    const routes = g && g.busRoutes || [], planned = g && g.draft ? (g.draft.busRoutes || []).slice(g.draft.busBaseCount || 0) : [], draft = CM.tools && CM.tools.tool === 'bus' ? CM.tools.busDraft : null;
+    if ((!routes.length && !planned.length && !(draft && draft.length)) || R.layerFade > 0.35) return;
     for (const route of routes) {
       const pts = route.pts; if (!pts || pts.length < 2) continue;
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = route.color || '#e67e22'; ctx.globalAlpha = 0.9; ctx.lineWidth = Math.max(2, Math.min(5, R.z * 0.18));
@@ -2020,6 +2020,18 @@
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, 5.2, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = route.color || '#e67e22'; ctx.beginPath(); ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2); ctx.fill();
       }
+      ctx.restore();
+    }
+    // 已加入草案但尚未开通的公交线路显示虚线和站点，只有确认建设后才开始派车运营。
+    for (const route of planned) {
+      const pts = route.pts; if (!pts || pts.length < 2) continue;
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = 8; ctx.beginPath();
+      pts.forEach(function (p, i) { const q = R.P(p[0], p[1], 0); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }); ctx.stroke();
+      ctx.strokeStyle = route.color || '#e67e22'; ctx.lineWidth = 4; ctx.setLineDash([9, 5]); ctx.lineDashOffset = -R.time * 18;
+      ctx.beginPath(); pts.forEach(function (p, i) { const q = R.P(p[0], p[1], 0); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = route.color || '#e67e22'; ctx.lineWidth = 2;
+      for (const stop of route.stops || []) { const q = R.P(stop[0], stop[1], 0); ctx.beginPath(); ctx.arc(q.x, q.y, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       ctx.restore();
     }
     if (draft && draft.length) {
