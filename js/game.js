@@ -59,7 +59,8 @@
       g.noTasks = opts.mode === 'free' && !opts.tutorial && !!opts.noTasks;   // 自由建造关闭任务（v4.1）：不发布任何任务
       g.createdAt = Date.now();
       if (CM.Traits) CM.Traits.Arch.attach(g);   // 考古发现（v3.0）：新局没有发现，清掉同一地图上一局的展示加成
-      g.clock = Object.assign({}, CFG.START);
+      g.clock = Object.assign({ minute: Number.isFinite(CFG.START.minute) ? CFG.START.minute : 6 * 60 }, CFG.START);
+      if (!Number.isFinite(g.clock.minute)) g.clock.minute = 6 * 60;
       if (CM.applyMoneyEra) CM.applyMoneyEra(g.clock.y, g.clock.m);   // 货币时期（巴黎）：显示货币随日期
       g.city = new CM.City();
       const mayAdvance = !opts.tutorial && opts.mode === 'free';
