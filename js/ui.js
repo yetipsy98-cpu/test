@@ -1457,7 +1457,7 @@
     try { el.innerHTML = ''; } finally { this._replacingToolOpts = false; }
     if (gate) {
       el.append(hint('road', '此收费站连接到一段道路；只有车辆经过收费站所在路段时收费。', '调整收费站票价'),
-        grp('每次通行费', segc(gate.tollRate, [[0, '免费'], [0.5, '0.5'], [1, '1'], [2, '2'], [3, '3'], [5, '5']], function (v) { if (g.city.setSandboxToll(gate.id, v)) { g.model.roadVer = -1; g.model.wake(2); g.touch(); self.markUnsaved(); g.invalidatePrediction('收费站票价已修改'); self.renderDraftbar(); } })),
+        grp('每次通行费', segc(gate.tollRate, [[0, '免费'], [0.5, U.fmtMoney(0.5)], [1, U.fmtMoney(1)], [2, U.fmtMoney(2)], [3, U.fmtMoney(3)], [5, U.fmtMoney(5)]], function (v) { if (g.city.setSandboxToll(gate.id, v)) { g.model.roadVer = -1; g.model.wake(2); g.touch(); self.markUnsaved(); g.invalidatePrediction('收费站票价已修改'); self.renderDraftbar(); } })),
         h('div', { class: 'note' }, '费用按每次经过本站收取；普通道路保持免费。'));
     } else if (T.tool === 'bus') {
       const bd = CM.Bus.daily(g, g.model.dayType), transportEstimate = g.draft ? g.draftEval().transportCost || 0 : 0;
