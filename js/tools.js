@@ -1972,7 +1972,7 @@
   function snapRoadPoint(g, p) {
     const city = planningCity(g);
     if (!city || !city.car) return p;
-    const n = nearestNode(city, p[0], p[1], 0.52);
+    const n = nearestNode(city, p[0], p[1], 0.9);
     if (n < 0) return p;
     const v = city.car.nodeVert[n];
     return [city.vx[v], city.vy[v]];
