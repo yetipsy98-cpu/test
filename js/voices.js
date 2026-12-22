@@ -509,11 +509,11 @@
         h('div', { class: 'grow' },
           h('div', { class: 'vx-sv-num' }, h('b', null, String(Math.round(sat))), h('span', null, '/ 100'),
             prev != null && Math.abs(sat - prev) >= 0.05 ? h('em', { class: sat >= prev ? 'good' : 'bad' }, (sat >= prev ? '▲ ' : '▼ ') + U.fmtNum(Math.abs(sat - prev), 1) + ' 较上月') : null),
-          h('small', null, (sf ? '目标值 ' + Math.round(sf.target) + ' · ' : '') + '每月向目标值靠近 25%' + (g.econ.mode === 'challenge' ? ' · 影响每月政府拨款' : ' · 自由建造中仅供参考')))));
-      nodes.push(h('section', { class: 'vx-sv-sec' }, h('h4', null, '交通分项满意度'), [[['公交', score.bus], ['地铁', score.metro], ['道路', score.road]]].map(function (x) { return h('div', { class: 'vx-f ' + (x[1] >= 65 ? 'good' : (x[1] < 45 ? 'bad' : 'zero')) }, h('span', null, x[0]), h('i', null, h('em', { style: { width: x[1] + '%' } })), h('b', null, x[1] + ' 分')); })));
+          h('small', null, '公交、地铁、道路三项评分等权平均' + (g.econ.mode === 'challenge' ? ' · 地铁经营评分仍用于拨款计算' : ' · 仅供城市规划参考')))));
+      nodes.push(h('section', { class: 'vx-sv-sec' }, h('h4', null, '交通分项满意度'), [['公交', score.bus], ['地铁', score.metro], ['道路', score.road]].map(function (x) { return h('div', { class: 'vx-f ' + (x[1] >= 65 ? 'good' : (x[1] < 45 ? 'bad' : 'zero')) }, h('span', null, x[0]), h('i', null, h('em', { style: { width: x[1] + '%' } })), h('b', null, x[1] + ' 分')); })));
       if (sf) {
         const mx = Math.max(1, ...sf.factors.map(function (f) { return Math.abs(f.v); }));
-        nodes.push(h('section', { class: 'vx-sv-sec' }, h('h4', null, '构成因素（上月）'),
+        nodes.push(h('section', { class: 'vx-sv-sec' }, h('h4', null, '地铁评分构成（上月）'),
           h('div', { class: 'vx-f base' }, h('span', null, '基准'), h('i'), h('b', null, '+' + sf.base)),
           sf.factors.map(function (f) { return h('div', { class: 'vx-f ' + (Math.abs(f.v) < 0.05 ? 'zero' : (f.v > 0 ? 'good' : 'bad')) }, h('span', null, f.label), h('i', null, h('em', { style: { width: (Math.abs(f.v) / mx * 100).toFixed(0) + '%' } })), h('b', null, U.fmtSigned(f.v, 1))); }),
           h('div', { class: 'vx-f total' }, h('span', null, '目标值'), h('i'), h('b', null, String(Math.round(sf.target))))));
