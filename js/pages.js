@@ -853,7 +853,7 @@
           self.markUnsaved(); self.toast(line.name + '票价已更新为 ' + U.fmtMoney(line.fare) + ' / 次', 'good'); self.renderPage(false);
         } }, '应用本线票价');
         fareBox.append(h('div', { class: 'row wrap', style: { gap: '8px' } }, CM.icon('ticket', 16), h('b', { class: 'grow' }, '本线路单程票价'), fareInput, fareApply),
-          h('div', { class: 'tiny muted', style: { marginTop: '6px' } }, '每条线路单独设置；乘客换乘时按所乘线路分别计费。'));
+          h('div', { class: 'tiny muted', style: { marginTop: '6px' } }, '票款按实际上车线路分别计入；客流选择预测按线路长度加权票价估算。'));
         el.appendChild(fareBox);
       }
       // 运营
