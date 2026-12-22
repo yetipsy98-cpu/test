@@ -1632,6 +1632,17 @@
     if (this.snapPt && CM.Grid && CM.Grid.snapOn() && (this.drag || this.tool === 'station' || this.tool === 'line')) CM.Grid.drawSnapMark(ctx, R, this.snapPt);
     // 空白建城的四侧城际口岸始终显示；车站吸附到这里后，可把地图外客流接进地铁网。
     if (g.emptySandbox && CM.Fac) for (const f of CM.Fac.list(g.city)) if (f.ext) { const portal = CM.Fac.portal(f); if (!portal) continue; const p = R.P(portal.x, portal.y, 0); ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1683d8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#1683d8'; ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.font = '600 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(22,131,216,.95)'; ctx.lineWidth = 3; ctx.strokeText('城际接入', p.x, p.y - 12); ctx.fillText('城际接入', p.x, p.y - 12); ctx.restore(); }
+        // 道路施工预览与选中起点提示；鼠标移动只投影与描线，不重建道路图，避免拖慢地图交互。
+    if (this.tool === 'road' && this.roadStart) {
+      const zh = this.roadLevel === 'elevated' ? 0.12 : this.roadLevel === 'underground' ? -0.04 : 0;
+      const a = R.P(this.roadStart[0], this.roadStart[1], zh), q = this.cursor && !this.cursorOut ? R.P(this.cursor.x, this.cursor.y, zh) : null;
+      ctx.save(); ctx.lineCap = 'round'; ctx.setLineDash([8, 6]); ctx.lineWidth = 6; ctx.strokeStyle = '#08a7df';
+      if (q) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#087da8'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(a.x, a.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (q) { ctx.fillStyle = 'rgba(8,167,223,.2)'; ctx.beginPath(); ctx.arc(q.x, q.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      ctx.restore();
+    }
     // 自建道路在主地图绘制层之外再画一遍，避免地面分层/后台缓存导致“修成了但看不见”。
     if (g.emptySandbox && g.city.sandboxRoads && g.city.sandboxRoads.length) for (const road of g.city.sandboxRoads) {
       const zh = road.level === 'elevated' ? 0.12 : road.level === 'underground' ? -0.04 : 0, a = R.P(road.a[0], road.a[1], zh), b = R.P(road.b[0], road.b[1], zh);
