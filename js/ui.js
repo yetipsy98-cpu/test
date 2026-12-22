@@ -243,7 +243,7 @@
     // 交通管理系统入口：集中管理地铁、公交与道路；角标为持续过载的项目数
     this.opsDock = h('button', { class: 'sat-dock ops-dock hidden', 'data-tip': '交通管理系统：地铁、公交、道路与规则', 'aria-label': '交通管理系统', onclick: function () { self.openOpsApp(); } },
       h('span', { class: 'sd-face' }, ic('chip', 20)), h('span', { class: 'sd-tx' }, h('small', null, '交通管理系统'), h('b', { class: 'sd-v' }, '—')), h('span', { class: 'sd-dot', style: { display: 'none' } }));
-    this.satDock = h('button', { class: 'sat-dock smile hidden', 'data-tip': '乘客满意度与乘客之声', onclick: function () { self.openVoicesApp(); } },
+    this.satDock = h('button', { class: 'sat-dock smile hidden', 'data-tip': '城市满意度与城市圈市民反馈', onclick: function () { self.openVoicesApp(); } },
       h('span', { class: 'sd-face' }, ic('smile', 20)), h('span', { class: 'sd-tx' }, h('small', null, '满意度'), h('b', { class: 'sd-v' }, '—')), h('span', { class: 'sd-dot' }));
     this.feed.addEventListener('transitionend', function (e) {
       if (e.target === self.feed && (e.propertyName === 'left' || e.propertyName === 'max-width')) self.placeFeed();
