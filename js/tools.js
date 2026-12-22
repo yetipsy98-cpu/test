@@ -1670,13 +1670,13 @@
       }
     }
     if (this.tool === 'road' && cur) {
-      const p0 = this.roadStart, q = R.P(cur.x, cur.y, 0);
+      const p0 = this.roadStart, previewPt = p0 ? snapRoadPoint(g, [cur.x, cur.y]) : [cur.x, cur.y], rh = this.roadLevel === 'elevated' ? 0.12 : this.roadLevel === 'underground' ? -0.04 : 0, q = R.P(previewPt[0], previewPt[1], rh);
       ctx.save(); ctx.lineCap = 'round';
-      if (p0) { const a = R.P(p0[0], p0[1], 0), colors = ['#596579', '#657b96', '#d18b24', '#3c76d2', '#6655a8'], col = colors[this.roadClass] || colors[2];
+      if (p0) { const a = R.P(p0[0], p0[1], rh), colors = ['#596579', '#657b96', '#d18b24', '#3c76d2', '#6655a8'], col = colors[this.roadClass] || colors[2];
         ctx.strokeStyle = 'rgba(255,255,255,0.96)'; ctx.lineWidth = Math.max(8, Math.min(15, R.z * 0.48)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(q.x, q.y); ctx.stroke();
         ctx.strokeStyle = col; ctx.lineWidth = Math.max(4, Math.min(10, R.z * 0.34)); ctx.setLineDash([10, 6]); ctx.lineDashOffset = -R.time * 18; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.setLineDash([]);
         ctx.fillStyle = '#fff'; ctx.strokeStyle = col; ctx.lineWidth = 2; for (const p of [a, q]) { ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-        const km = U.dist(p0[0], p0[1], cur.x, cur.y) * CFG.CELL_M / 1000, classK = { 1: 0.08, 2: 0.12, 3: 0.18, 4: 0.28 }, estimate = km * CFG.cost.trackPerKm.surface * (classK[this.roadClass] || classK[2]) * CM.Metro.costIndex(g.clock.y), label = km.toFixed(1) + ' km · 估价 ' + U.fmtMoney(estimate) + (this.roadToll ? ' · 收费 ' + this.roadToll + '/公里' : ' · 免费');
+        const km = U.dist(p0[0], p0[1], previewPt[0], previewPt[1]) * CFG.CELL_M / 1000, classK = { 1: 0.08, 2: 0.12, 3: 0.18, 4: 0.28 }, estimate = km * (CFG.cost.trackPerKm[this.roadLevel] || CFG.cost.trackPerKm.surface) * (classK[this.roadClass] || classK[2]) * CM.Metro.costIndex(g.clock.y), label = km.toFixed(1) + ' km · 估价 ' + U.fmtMoney(estimate) + (this.roadToll ? ' · 收费 ' + this.roadToll + '/公里' : ' · 免费');
         const mx = (a.x + q.x) / 2, my = (a.y + q.y) / 2; ctx.font = '600 12px system-ui'; const tw = ctx.measureText(label).width + 16; ctx.fillStyle = 'rgba(30,42,60,.92)'; if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(mx - tw / 2, my - 22, tw, 20, 10); ctx.fill(); } else ctx.fillRect(mx - tw / 2, my - 22, tw, 20); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, mx, my - 12);
       } else { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#3c76d2'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       ctx.restore();
