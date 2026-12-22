@@ -7,7 +7,7 @@
     const base = CM.MAPS && CM.MAPS.sandbox && CM.MAPS.sandbox.cfg;
     if (!base) return 'medium';
     const preset = { small: 0.5, medium: 0.75, large: 1 }, key = Object.hasOwn(preset, size) ? size : 'medium', k = preset[key];
-    CFG.W = Math.max(64, Math.floor(base.W * k)); CFG.H = Math.max(64, Math.floor(base.H * k));
+    const z = Math.max(1, CFG.ZONE | 0); CFG.W = Math.max(z * 16, Math.floor(base.W * k / z) * z); CFG.H = Math.max(z * 16, Math.floor(base.H * k / z) * z);
     for (const f of CM.DATA.facilities || []) if (String(f.id || '').startsWith('sandbox_gate_')) {
       if (f.id.endsWith('_n')) f.at = [CFG.W / 2, 1];
       else if (f.id.endsWith('_s')) f.at = [CFG.W / 2, CFG.H - 1];
