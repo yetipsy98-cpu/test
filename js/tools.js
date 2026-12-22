@@ -942,7 +942,7 @@
         const c = g.city.cellAt(w.x, w.y);
         const L = R.pickRoad(sx, sy, w, touch), plannedRoad = g.draft && (g.draft.roads || []).slice(g.draft.roadBaseCount || 0).some(function (road) { return U.distToSeg(w.x, w.y, road.a[0], road.a[1], road.b[0], road.b[1]) <= 0.48; });
         if (!L && !plannedRoad && (c < 0 || g.city.street[c] !== 1)) { ui.toast('公交站点要放在已建或草案道路附近；可先把道路加入建设草案', 'info'); break; }
-        this.busDraft.push([w.x, w.y]); this.busStopFlags.push(this.busPointMode !== 'turn'); this.busPreview = CM.Bus.preview(g, this.busDraft); ui.renderToolOpts(); sfx('soft'); ui.toast('已设置公交第 ' + this.busDraft.length + ' 站', 'good');
+        this.busDraft.push([w.x, w.y]); this.busStopFlags.push(this.busPointMode !== 'turn'); this.busPreview = CM.Bus.preview(g, this.busDraft, false); ui.renderToolOpts(); sfx('soft'); ui.toast('已设置公交第 ' + this.busDraft.length + ' 站', 'good');
         break;
       }
       case 'road': {
