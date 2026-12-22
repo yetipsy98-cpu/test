@@ -41,7 +41,7 @@
     if (type === 'tollgate' && roadIndex < 0) return { ok: false, reason: '收费站必须放在已规划道路上' };
     const names = { hosp: '医院', stadium: '体育场', uni: '大学', shop: '商业中心', park: '大型公园', busdepot: '公交车场', busterminal: '巴士总站', tollgate: '道路收费站' }, id = 'sandbox_fac_' + Date.now().toString(36) + '_' + (this.planFacVer + 1);
     const road = roadIndex >= 0 ? this.sandboxRoads[roadIndex] : null;
-    this.planFac ||= []; this.planFac.push({ id: id, n: names[type], t: type, at: [x, y], y0: [CM.game?.clock?.y || CFG.START.y, CM.game?.clock?.m || 1], plan: 'player', roadId: road ? road.id : null, tollRate: type === 'tollgate' ? 1 : 0 });
+    this.planFac ||= []; this.planFac.push({ id: id, n: names[type], t: type, at: [x, y], y0: [CM.game?.clock?.y || CFG.START.y, CM.game?.clock?.m || 1], plan: 'player', roadId: road ? road.id : null, tollRate: type === 'tollgate' ? 1 : 0, noModel: type === 'tollgate' });
     this.planFacVer = (this.planFacVer || 0) + 1; this.version++; return { ok: true, name: names[type], roadId: road ? road.id : null };
   };
   City.prototype.setSandboxToll = function (id, rate) {
