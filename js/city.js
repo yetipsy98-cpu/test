@@ -2168,7 +2168,10 @@
     }
     const same = this.plan[c] === landUse;
     this.plan[c] = landUse; this.planPreview ||= new Uint8Array(this.N); this.planPreview[c] = 1;
-    if (this.planDistrict) this.planDistrict[c] = Number.isInteger(districtId) && this.planDistricts.some(d => d.id === districtId) ? districtId : 0;
+    if (this.planDistrict) {
+      this.planDistrict[c] = Number.isInteger(districtId) && this.planDistricts.some(d => d.id === districtId) ? districtId : 0;
+      const district = this.planDistricts.find(d => d.id === this.planDistrict[c]); if (district) district.use = landUse;
+    }
     if (this.pop[c] + this.jobs[c] < 80) this.lu[c] = landUse;
     this.dirty.add(c);
     this.version++;
