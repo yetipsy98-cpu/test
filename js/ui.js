@@ -1407,7 +1407,8 @@
   UI.prototype.renderToolOpts = function () {
     const g = this.g(), T = this.tools, el = this.toolopts;
     if (!el) return;
-    if (!g || !T || T.tool === 'select') {
+    const gate = g && this.selection && this.selection.kind === 'facility' ? (g.city.planFac || []).find(function (x) { return x.id === this.selection.id && x.t === 'tollgate'; }, this) : null;
+    if (!g || !T || (T.tool === 'select' && !gate)) {
       el.classList.add('hidden'); this._replacingToolOpts = true;
       try { el.innerHTML = ''; } finally { this._replacingToolOpts = false; }
       this._toKey = null; return;
@@ -1417,7 +1418,7 @@
     const colorLine = T.chain && net.lines[T.lineChoice];
     const lineColor = colorLine ? colorLine.color : T.nextLineColor(true);
     const nMulti = this.multi ? this.multi.stations.size + this.multi.segs.size : 0;
-    const key = [T.tool, T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
+    const key = [T.tool, gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
     if (key === this._toKey && !el.classList.contains('hidden')) return;
     const sameStep = el.dataset.tool === T.tool && el.dataset.chain === String(T.chain || '');
     const scrollTop = sameStep && !el.classList.contains('hidden') ? el.scrollTop : 0;
@@ -1454,7 +1455,11 @@
     const formCtl = () => grp('站台形式', h('select', { 'aria-label': '站台形式', onchange: e => { T.platForm = e.target.value; } }, M.PF_LIST.map(f => h('option', { value: f, selected: f === (T.platForm || M.defPf(T.buildType)) ? true : null }, M.pfName[f]))));
     this._replacingToolOpts = true;
     try { el.innerHTML = ''; } finally { this._replacingToolOpts = false; }
-    if (T.tool === 'bus') {
+    if (gate) {
+      el.append(hint('road', '此收费站连接到一段道路；只有车辆经过收费站所在路段时收费。', '调整收费站票价'),
+        grp('每次通行费', segc(gate.tollRate, [[0, '免费'], [0.5, '0.5'], [1, '1'], [2, '2'], [3, '3'], [5, '5']], function (v) { if (g.city.setSandboxToll(gate.id, v)) { g.model.roadVer = -1; g.model.wake(2); g.touch(); self.markUnsaved(); self.invalidatePrediction('收费站票价已修改'); self.renderDraftbar(); } })),
+        h('div', { class: 'note' }, '费用按每次经过本站收取；普通道路保持免费。'));
+    } else if (T.tool === 'bus') {
       const bd = CM.Bus.daily(g, g.model.dayType), transportEstimate = g.draft ? g.draftEval().transportCost || 0 : 0;
       const busChoice = function (key, items) { return h('div', { class: 'seg-ctl sm bus-choice-grid' }, items.map(function (x) { return h('button', { class: T[key] === x.id ? 'on' : '', 'data-silent': '1', onclick: function () { T[key] = x.id; self.renderToolOpts(); } }, ic(x.icon, 17), h('span', null, x.name), h('small', null, x.note)); })); };
       const finish = h('button', { class: 'btn sm primary', disabled: T.busStopFlags.filter(Boolean).length < 2 ? true : null, 'data-tip': T.busStopFlags.filter(Boolean).length < 2 ? '至少设置两个经停点后才能完成' : '按经停点和转弯点的顺序沿路网连接，起点和终点作为往返端点', onclick: function () {
@@ -1491,14 +1496,15 @@
         }));
     } else if (T.tool === 'road') {
       const transportEstimate = g.draft ? g.draftEval().transportCost || 0 : 0;
-      el.append(hint('car', T.roadStart ? '继续点道路转弯与路口，按折点连续画线；靠近路网时自动吸附。虚线是待确认草案。' : '点道路起点，再沿道路方向依次点转弯/路口；可选地面、地下或高架。'),
+      el.append(hint('car', T.roadStart ? '已选起点；移动鼠标看预览，再点下一个转弯/路口。连续点可接着修，按“结束道路”完成。' : '点道路起点，再点转弯/路口逐段连接；已建道路附近会自动吸附。'),
         grp('道路等级', segc(T.roadClass, [[1, '支路', '通行能力较低'], [2, '次干道', '城市普通道路'], [3, '主干道', '通行能力较高'], [4, '快速路', '快速道路等级']], function (v) { T.roadClass = v; })),
         grp('道路层级', segc(T.roadLevel, [['surface', '地面'], ['underground', '地下'], ['elevated', '高架']], function (v) { T.roadLevel = v; })),
-        grp('通行费 / 公里', segc(T.roadToll || 0, [[0, '免费'], [0.1, U.fmtMoney(0.1)], [0.2, U.fmtMoney(0.2)], [0.5, U.fmtMoney(0.5)]], function (v) { T.roadToll = v; })),
-        h('div', { class: 'note' }, '交通草案施工估价：' + U.fmtMoney(transportEstimate) + ' · 确认建设时扣款；撤销或放弃不扣款。'));
+        h('div', { class: 'note' }, '道路默认免费。需要收费时，先修建“道路收费站”，再选中收费站设置每次通行费。'),
+        h('div', { class: 'note' }, '交通草案施工估价：' + U.fmtMoney(transportEstimate) + ' · 确认建设时扣款；道路本身免费，收费需另建收费站。'),
+        h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '8px' } }, h('button', { class: 'btn sm ghost', onclick: function () { T.roadStart = null; self.renderToolOpts(); self.toast('当前道路已结束', 'info'); } }, '结束道路'), h('button', { class: 'btn sm ghost', onclick: function () { T.roadStart = null; self.renderToolOpts(); self.toast('起点已取消', 'info'); } }, '取消起点')));
     } else if (T.tool === 'facility') {
       el.append(hint('building', '选择医院、体育场、大学、商业中心或大型公园，再点击可建设的陆地。设施会成为城市目的地。', '选择公共设施后点陆地放置'),
-        grp('设施类型', segc(T.facilityType, [['hosp', '医院'], ['stadium', '体育场'], ['uni', '大学'], ['shop', '商业中心'], ['park', '大型公园'], ['busdepot', '公交车场', '设置公交车辆停放与始发设施'], ['busterminal', '巴士总站', '设置公交终到与换乘枢纽']], function (v) { T.facilityType = v; })));
+        grp('设施类型', segc(T.facilityType, [['hosp', '医院'], ['stadium', '体育场'], ['uni', '大学'], ['shop', '商业中心'], ['park', '大型公园'], ['busdepot', '公交车场', '设置公交车辆停放与始发设施'], ['busterminal', '巴士总站', '设置公交终到与换乘枢纽'], ['tollgate', '道路收费站', '建在道路上，之后选中设置每次通行费']], function (v) { T.facilityType = v; })));
     } else if (T.tool === 'signal') {
       el.append(hint('car', '点击道路交叉口设置或移除信号灯。信号灯增加路口平均等待时间，并进入道路通行评价。', '点道路交叉口开关信号灯'),
         h('div', { class: 'note' }, '已设置信号灯：' + ((g.city.sandboxSignals || []).length) + ' 处'));
