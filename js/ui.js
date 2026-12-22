@@ -1477,7 +1477,7 @@
         (g.busRoutes || []).map(function (r) {
           const d = bd.routes.find(x => x.id === r.id), p = d ? Math.round(d.riders) : 0;
           const adjust = function (key, delta, min, max) { r[key] = Math.max(min, Math.min(max, (r[key] || 0) + delta)); g.touch(); self.renderToolOpts(); };
-          return h('div', { class: 'note' }, r.name + ' · ' + r.buses + ' 辆 · ' + ({ mini: '小型', standard: '标准', articulated: '铰接' }[r.busType || 'standard']) + ' · 间隔 ' + r.interval + ' 分钟 · 票价 ' + U.fmtMoney(r.fare || 0) +
+          return h('div', { class: 'note' }, r.name + ' · ' + r.buses + ' 辆 · ' + ({ mini: '小型', standard: '标准', articulated: '铰接' }[r.busType || 'standard']) + ' · ' + ({ local: '车场', terminal: '巴士总站', hub: '综合枢纽' }[r.depotType || 'local']) + ' → ' + ({ local: '沿线终点', terminal: '巴士总站', hub: '综合枢纽' }[r.terminalType || 'local']) + ' · 间隔 ' + r.interval + ' 分钟 · 票价 ' + U.fmtMoney(r.fare || 0) +
             ' · 日客流约 ' + U.fmtPeople(p) + ' · 日收入 ' + U.fmtMoney(d ? d.income : 0) + ' · 日成本 ' + U.fmtMoney(d ? d.cost : 0),
             h('div', { class: 'seg-ctl sm' },
               h('button', { class: 'btn sm ghost', onclick: function () { adjust('buses', -1, 1, 30); } }, '−车'),
