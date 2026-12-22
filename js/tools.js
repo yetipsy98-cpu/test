@@ -1689,6 +1689,21 @@
       for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) { const x = cx + dx, y = cy + dy, cell = city.cellAt(x + 0.5, y + 0.5); if (cell < 0 || city.landFrac[cell] < 0.5 || city.lu[cell] === CM.LU.WATER || city.lu[cell] === CM.LU.HILL) continue; const a = R.P(x, y, 0), b = R.P(x + 1, y, 0), d = R.P(x + 1, y + 1, 0), e = R.P(x, y + 1, 0); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(d.x, d.y); ctx.lineTo(e.x, e.y); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 0.8; ctx.stroke(); ctx.globalAlpha = 0.32; }
       ctx.restore();
     }
+    // 已加入草案的道路需持续留在地图上；施工前清楚区分虚线预览与已建道路。
+    if (this.tool === 'road' && g.draft && (g.draft.roads || []).length > (g.draft.roadBaseCount || 0)) {
+      const planned = g.draft.roads.slice(g.draft.roadBaseCount || 0);
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (const road of planned) {
+        const zh = road.level === 'elevated' ? 0.12 : road.level === 'underground' ? -0.04 : 0;
+        const a = R.P(road.a[0], road.a[1], zh), b = R.P(road.b[0], road.b[1], zh);
+        const colors = ['#596579', '#657b96', '#d18b24', '#3c76d2', '#6655a8'];
+        ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = Math.max(10, Math.min(18, R.z * 0.58));
+        ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.strokeStyle = colors[road.cls] || colors[2]; ctx.lineWidth = Math.max(5, Math.min(12, R.z * 0.4));
+        ctx.setLineDash([12, 7]); ctx.lineDashOffset = -R.time * 18; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      ctx.setLineDash([]); ctx.restore();
+    }
     if (this.tool === 'road' && cur) {
       const p0 = this.roadStart, previewPt = p0 ? snapRoadPoint(g, [cur.x, cur.y]) : [cur.x, cur.y], rh = this.roadLevel === 'elevated' ? 0.12 : this.roadLevel === 'underground' ? -0.04 : 0, q = R.P(previewPt[0], previewPt[1], rh);
       ctx.save(); ctx.lineCap = 'round';
