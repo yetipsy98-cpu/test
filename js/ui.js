@@ -1538,7 +1538,7 @@
           } }, '创建新区')),
         h('div', { class: 'row wrap', style: { gap: '6px' } }, districtSelect,
           h('span', { class: 'tiny muted' }, activeDistrict ? '当前：' + activeDistrict.name : '新规划不归入命名新区')),
-        h('div', { class: 'note' }, '城市需求：住宅 ' + U.fmtNum(demand.people, 0) + ' 人 · 商业 ' + U.fmtNum(demand.commercial, 0) + ' 岗 · 工业 ' + U.fmtNum(demand.industrial, 0) + ' 岗'),
+        h('div', { class: 'note' }, '全市待满足需求：住宅 ' + Math.round(demand.people).toLocaleString('zh-CN') + ' 人 · 商业 ' + Math.round(demand.commercial).toLocaleString('zh-CN') + ' 岗 · 工业 ' + Math.round(demand.industrial).toLocaleString('zh-CN') + ' 岗'),
         h('div', { class: 'note' }, '有需求且地块接通道路时才会逐步建成；需求为 0 时，规划只保留用地与新区名称，不会凭空盖楼。'));
     } else if (T.tool === 'line') {
       if (!T.chain || !net.stations[T.chain]) el.appendChild(hint('route', '点击空地开始新线路 · 点击线路端点继续延长', '点空地起线，点端点延长，长按拖出站台'));
