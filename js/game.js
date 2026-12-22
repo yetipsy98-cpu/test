@@ -992,6 +992,19 @@
     if (d.evalVer !== d.ver || d.evalFleetVer !== fleetVer || d.evalYear !== this.clock.y) {
       d.eval = M.evaluate(d.net, this.net, this.city, this.clock.y);
       if (CM.Fleet && this.fleet) CM.Fleet.draftExtra(this, d.eval);   // 随线配车（v2.5）：新线与延长后补足最低服务所需列车，费用计入建设
+      const ev = d.eval, ci = CM.Metro.costIndex(this.clock.y), classK = { 1: 0.08, 2: 0.12, 3: 0.18, 4: 0.28 };
+      let transportCost = 0, transportCount = 0;
+      for (const road of (d.roads || []).slice(d.roadBaseCount || 0)) {
+        const km = U.dist(road.a[0], road.a[1], road.b[0], road.b[1]) * CFG.CELL_M / 1000;
+        const amount = km * CFG.cost.trackPerKm.surface * (classK[road.cls] || classK[2]) * ci;
+        if (amount > 0) { ev.items.push({ kind: 'construction', label: '道路建设 · ' + U.fmtKm(km) + (road.toll > 0 ? ' · 收费道路' : ''), amount: amount, ref: road.id }); ev.byKind.construction += amount; ev.total += amount; transportCost += amount; transportCount++; }
+      }
+      for (const route of (d.busRoutes || []).slice(d.busBaseCount || 0)) {
+        let m = 0; for (let i = 1; i < route.pts.length; i++) m += Math.hypot(route.pts[i][0] - route.pts[i - 1][0], route.pts[i][1] - route.pts[i - 1][1]) * CFG.CELL_M;
+        const km = m / 1000, amount = (km * 80 + Math.max(1, route.buses | 0) * 25) * ci;
+        if (amount > 0) { ev.items.push({ kind: 'construction', label: route.name + ' · 线路与 ' + route.buses + ' 辆公交', amount: amount, ref: route.id }); ev.byKind.construction += amount; ev.total += amount; transportCost += amount; transportCount++; }
+      }
+      ev.transportCost = transportCost; ev.transportCount = transportCount; ev.changed = !!ev.changed || transportCount > 0;
       d.evalVer = d.ver;
       d.evalFleetVer = fleetVer;
       d.evalYear = this.clock.y;
@@ -1056,6 +1069,7 @@
     if (this.draft.liveSnap) return { ok: false, reason: '请先松开鼠标或结束当前拖动，再确认建设' };
     if (!ev.changed) return { ok: false, reason: '草案没有变化' };
     if (ev.conflicts.length) return { ok: false, reason: '存在 ' + ev.conflicts.length + ' 处冲突，需先解决' };
+    if (this.emptySandbox && Number.isFinite(this.sandboxFunds) && ev.total > this.sandboxFunds + 1e-7) return { ok: false, reason: '沙盒建设预算不足：需要 ' + U.fmtMoney(ev.total) + '，剩余 ' + U.fmtMoney(this.sandboxFunds) };
     const accounts = this.econ.cityAccounts ? CM.Guangfo.building(this, ev, this.draft.net) : null;
     const short = this.econ.shortBuildAccount(ev.total, accounts);
     if (short) return { ok: false, reason: CM.Guangfo.names[short] + '账户资金不足，无法共同确认这份草案' };
