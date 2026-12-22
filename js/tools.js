@@ -949,7 +949,7 @@
         if (!g.econ.isFree()) { ui.toast('道路自由建造目前只在沙盒模式开放', 'info'); break; }
         const c = g.city.cellAt(w.x, w.y); let p = [w.x, w.y];
         if (c < 0 || g.city.landFrac[c] < 0.5 || g.city.lu[c] === CM.LU.WATER) { ui.toast('道路必须建在陆地上', 'info'); break; }
-        p = snapRoadPoint(g, p);
+        p = snapRoadPoint(g, p, true);
         if (!this.roadStart) { this.roadStart = p; ui.renderToolOpts(); ui.toast('起点已选，再点终点修路', 'info'); break; }
         const result = g.stageSandboxRoad(this.roadStart, p, this.roadClass, this.roadToll, this.roadLevel);
         if (result.error) { ui.toast(result.error, 'info'); this.roadStart = null; ui.renderToolOpts(); break; }
@@ -1969,13 +1969,30 @@
     }
     return best;
   }
-  function snapRoadPoint(g, p) {
+  function snapRoadPoint(g, p, connectInterior) {
     const city = planningCity(g);
     if (!city || !city.car) return p;
-    const n = nearestNode(city, p[0], p[1], 0.9);
-    if (n < 0) return p;
-    const v = city.car.nodeVert[n];
-    return [city.vx[v], city.vy[v]];
+    const G = city.car, n = nearestNode(city, p[0], p[1], 0.9);
+    if (n >= 0) {
+      const v = G.nodeVert[n];
+      return [city.vx[v], city.vy[v]];
+    }
+    // Road clicks can join the middle of an existing segment; hover previews keep the lighter node-only scan.
+    if (connectInterior) {
+      let best = null, bd = 1.05;
+      for (let a = 0; a < G.nA; a++) {
+        const u = G.arcFrom[a], v = G.arcTo[a];
+        const p0 = G.nodeVert[u], p1 = G.nodeVert[v];
+        const ax = city.vx[p0], ay = city.vy[p0], dx = city.vx[p1] - ax, dy = city.vy[p1] - ay;
+        const len2 = dx * dx + dy * dy;
+        if (len2 < 1e-8) continue;
+        const t = U.clamp(((p[0] - ax) * dx + (p[1] - ay) * dy) / len2, 0, 1);
+        const x = ax + dx * t, y = ay + dy * t, d = Math.hypot(p[0] - x, p[1] - y);
+        if (d < bd) { bd = d; best = [x, y]; }
+      }
+      if (best) return best;
+    }
+    return p;
   }
   function pathBetween(city, start, goal) {
     const G = city.car, N = G.nN;
