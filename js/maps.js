@@ -104,7 +104,7 @@
   const sandboxGeo = Object.assign({}, MAPS.gz.geo, { file: null, roads: [], streets: '', rail: [], places: [], names: [], admin: [], count: {} });
   const sandboxData = Object.assign({}, MAPS.gz.data, {
     city: '空白城市', regions: [], defaultRegion: { id: 'sandbox', name: '可规划用地', plan: 'res', open: 2026 },
-    centers: [], landmarks: [], events: [], roads: [], stations: [], journeys: [], history: [], places: [],
+    centers: [], landmarks: [], events: [], roads: [], stations: [], journeys: [], history: [], places: [], initialNetwork: null,
     facilities: [
       { id: 'sandbox_gate_n', n: '北部城际接入点', t: 'rail', at: [MAPS.gz.cfg.W / 2, 1], ext: ['N', 2.5], y0: [2026, 1], pax: [[2026, 0.08], [2030, 0.18], [2040, 0.35]] },
       { id: 'sandbox_gate_s', n: '南部城际接入点', t: 'rail', at: [MAPS.gz.cfg.W / 2, MAPS.gz.cfg.H - 1], ext: ['S', 2.5], y0: [2026, 1], pax: [[2026, 0.08], [2030, 0.18], [2040, 0.35]] },
