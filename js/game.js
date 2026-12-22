@@ -900,13 +900,13 @@
     d.transportUndo.push(snap); if (d.transportUndo.length > 120) d.transportUndo.shift(); d.transportRedo = [];
     d.ver++; d.evalVer = -1; this.invalidatePrediction(); this.emit('draft'); return result || {};
   };
-  Game.prototype.stageSandboxRoad = function (a, b, cls, toll) {
+  Game.prototype.stageSandboxRoad = function (a, b, cls, toll, level) {
     if (!this.emptySandbox || !Array.isArray(a) || !Array.isArray(b)) return { error: '道路只能加入空白建城草案' };
     const c0 = this.city, len = U.dist(a[0], a[1], b[0], b[1]);
     if (len < 0.08) return { error: '道路太短，请拉开起终点' };
     const n = Math.max(2, Math.ceil(len * 8));
     for (let k = 0; k <= n; k++) { const t = k / n, i = c0.cellAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (i < 0 || c0.landFrac[i] < 0.5 || c0.lu[i] === CM.LU.WATER) return { error: '道路必须全程建在可建设陆地上' }; }
-    const road = { id: 'road_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), a: [a[0], a[1]], b: [b[0], b[1]], cls: [1, 2, 3, 4].includes(cls) ? cls : 2, toll: Math.max(0, Number(toll) || 0), planned: true };
+    const road = { id: 'road_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), a: [a[0], a[1]], b: [b[0], b[1]], cls: [1, 2, 3, 4].includes(cls) ? cls : 2, toll: Math.max(0, Number(toll) || 0), level: ['surface', 'underground', 'elevated'].includes(level) ? level : 'surface', planned: true };
     return this.editTransportPlan(d => { d.roads.push(road); });
   };
   Game.prototype.stageSandboxBus = function (route) {
@@ -999,8 +999,8 @@
       let transportCost = 0, transportCount = 0;
       for (const road of (d.roads || []).slice(d.roadBaseCount || 0)) {
         const km = U.dist(road.a[0], road.a[1], road.b[0], road.b[1]) * CFG.CELL_M / 1000;
-        const amount = km * CFG.cost.trackPerKm.surface * (classK[road.cls] || classK[2]) * ci;
-        if (amount > 0) { ev.items.push({ kind: 'construction', label: '道路建设 · ' + U.fmtKm(km) + (road.toll > 0 ? ' · 收费道路' : ''), amount: amount, ref: road.id }); ev.byKind.construction += amount; ev.total += amount; transportCost += amount; transportCount++; }
+        const amount = km * (CFG.cost.trackPerKm[road.level || 'surface'] || CFG.cost.trackPerKm.surface) * (classK[road.cls] || classK[2]) * ci;
+        if (amount > 0) { ev.items.push({ kind: 'construction', label: '道路建设 · ' + ({ surface: '地面', underground: '地下', elevated: '高架' }[road.level || 'surface']) + ' · ' + U.fmtKm(km) + (road.toll > 0 ? ' · 收费道路' : ''), amount: amount, ref: road.id }); ev.byKind.construction += amount; ev.total += amount; transportCost += amount; transportCount++; }
       }
       for (const route of (d.busRoutes || []).slice(d.busBaseCount || 0)) {
         let m = 0; for (let i = 1; i < route.pts.length; i++) m += Math.hypot(route.pts[i][0] - route.pts[i - 1][0], route.pts[i][1] - route.pts[i - 1][1]) * CFG.CELL_M;
@@ -1086,7 +1086,7 @@
     const ev = this.draftEval(), d = this.draft, beforeNet = M.clone(this.net), opsBefore = M.opsKey(this.compiled);
     // 扣费（按类别记入当月收支）
     // 建设费用先从建设专项资金（债券募集）支付，不足部分用一般资金
-    this.econ.spendBuild(ev.byKind, '地铁建设（' + ev.changes.add.length + ' 项新建、' + ev.changes.mod.length + ' 项修改）', { y: this.clock.y, m: this.clock.m, d: this.clock.d }, false, can.accounts);
+    this.econ.spendBuild(ev.byKind, (ev.transportCount ? '交通与地铁建设（' : '地铁建设（') + ev.changes.add.length + ' 项新建、' + ev.changes.mod.length + ' 项修改' + (ev.transportCount ? '、道路公交 ' + ev.transportCount + ' 项' : '') + '）', { y: this.clock.y, m: this.clock.m, d: this.clock.d }, false, can.accounts);
     this.buildSeq = (this.buildSeq || 0) + 1;
     M.recordBuildPayments(d.net, ev.items || [], this.buildSeq);
     // 考古发现（v3.0）：保护区内的地下工点在这里判定一次（草案和原线网都还在），发现后另付调查与保护费，工期不变
@@ -1142,7 +1142,7 @@
     }
     if (this.emptySandbox) {
       for (const road of (d.roads || []).slice(d.roadBaseCount || 0)) {
-        const built = this.city.addSandboxRoad(road.a, road.b, road.cls, road.toll);
+        const built = this.city.addSandboxRoad(road.a, road.b, road.cls, road.toll, road.level);
         if (!built.ok) return { ok: false, reason: '道路建设校验失败：' + built.reason };
         this.city.sandboxRoads[this.city.sandboxRoads.length - 1].id = road.id;
       }
