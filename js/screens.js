@@ -243,14 +243,15 @@
     const buildStage = function () {
       const mp = CM.MAPS[sel], games = CM.Save.list(sel), latest = CM.Save.latest(sel), y0 = mp.cfg.START.y;
       // 自由建造选项（v2.2）：起始年份（默认开局年份至史料截止年份，逐年可选）与解锁全图；按地图记住本次选择
-    const fo = freeOpts[sel] || (freeOpts[sel] = { year: y0, unlock: false, noTasks: false });
+    const fo = freeOpts[sel] || (freeOpts[sel] = { year: y0, unlock: false, noTasks: false, size: 'medium' });
+      if (!fo.size) fo.size = 'medium';
       let poster = null;
       const start = function (mode) {
         snd('build');
         const free = mode === 'free', yr = free ? fo.year : y0, r = poster && poster.getBoundingClientRect();
         self.stageBg(CM.mapThumb(sel, theme), r && r.width > 40 ? r : null);   // 地图画面放大成载入背景
         if (mp.tutorial) CM.newGame({ map: sel, mode: 'free', tutorial: true, name: '新手教程 · ' + mp.data.city });
-        else CM.newGame({ map: sel, mode: mode, name: (free ? (mp.kind === 'sandbox' ? '空白建城' : '自由建造') : '经营挑战') + ' · ' + mp.data.city + ' ' + yr, startYear: free && yr > y0 ? yr : null, unlockAll: free && fo.unlock, noTasks: free && (fo.noTasks || mp.kind === 'sandbox'), emptySandbox: mp.kind === 'sandbox' });
+        else CM.newGame({ map: sel, mode: mode, name: (free ? (mp.kind === 'sandbox' ? '空白建城' : '自由建造') : '经营挑战') + ' · ' + mp.data.city + ' ' + yr, startYear: free && yr > y0 ? yr : null, unlockAll: free && fo.unlock, noTasks: free && (fo.noTasks || mp.kind === 'sandbox'), emptySandbox: mp.kind === 'sandbox', emptySandboxSize: fo.size });
       };
       // 自由建造选项置于顶层，避免被选图面板和手机上的滚动容器裁切。
       const freeParts = function () {
@@ -259,15 +260,21 @@
         const desc = h('small'), yv = h('b', { class: 'fo-year' });
         const show = function () {
           yv.textContent = String(fo.year);
-          desc.textContent = '资金不限 · ' + fo.year + ' 年起' + (fo.unlock ? ' · 全图解锁' : '') + (fo.noTasks ? ' · 关闭任务' : '');
+          desc.textContent = '资金不限 · ' + fo.year + ' 年起' + (mp.kind === 'sandbox' ? ' · ' + ({ small: '小地图', medium: '中地图', large: '大地图' }[fo.size] || '中地图') : '') + (fo.unlock ? ' · 全图解锁' : '') + (fo.noTasks ? ' · 关闭任务' : '');
           if (CM.I18n) CM.I18n.localize(desc);
         };
         const slider = h('input', { type: 'range', min: y0, max: hEnd, step: 1, value: fo.year, 'aria-label': '起始年份', oninput: function () { fo.year = +slider.value; show(); } });
         const sw = h('button', { class: 'switch' + (fo.unlock ? ' on' : ''), role: 'switch', 'aria-checked': fo.unlock ? 'true' : 'false', 'aria-label': '解锁全图', 'data-silent': '1', onclick: function () { fo.unlock = !fo.unlock; sw.classList.toggle('on', fo.unlock); sw.setAttribute('aria-checked', fo.unlock ? 'true' : 'false'); snd('toggle'); show(); } }, h('i'));
         const swT = h('button', { class: 'switch' + (fo.noTasks ? ' on' : ''), role: 'switch', 'aria-checked': fo.noTasks ? 'true' : 'false', 'aria-label': '关闭任务', 'data-silent': '1', onclick: function () { fo.noTasks = !fo.noTasks; swT.classList.toggle('on', fo.noTasks); swT.setAttribute('aria-checked', fo.noTasks ? 'true' : 'false'); snd('toggle'); show(); } }, h('i'));
+        const sizeSelect = h('select', { 'aria-label': '空白城市尺寸', value: fo.size, onchange: function (e) { fo.size = e.target.value; show(); } },
+          h('option', { value: 'small', selected: fo.size === 'small' ? true : null }, '小 · 约一半范围'),
+          h('option', { value: 'medium', selected: fo.size === 'medium' ? true : null }, '中 · 约四分之三范围'),
+          h('option', { value: 'large', selected: fo.size === 'large' ? true : null }, '大 · 完整范围'));
+        const sizeRow = h('label', { class: 'fo-item', style: { display: mp.kind === 'sandbox' ? '' : 'none' } }, h('span', { class: 'fo-k' }, '空白地图大小'), sizeSelect);
         const pop = h('dialog', { class: 'map-free', 'aria-label': '自由建造选项' },
           h('label', { class: 'fo-item fo-yr', 'data-tip': '晚于默认年份开局时，之前的城市发展按历史推演' }, h('span', { class: 'fo-k' }, '起始年份'), slider, yv),
           h('label', { class: 'fo-item', 'data-tip': '尚未开放的区域也可以建设地铁' }, h('span', { class: 'fo-k' }, '解锁全图'), sw),
+          sizeRow,
           h('label', { class: 'fo-item', 'data-tip': '不发布任何任务和可选挑战，专心规划；城市纪事照常' }, h('span', { class: 'fo-k' }, '关闭任务'), swT),
           h('button', { class: 'btn primary fo-go', onclick: function () { pop.close(); start('free'); } }, ic('play', 14), '开始'));
         const btn = h('button', { class: 'map-mode free-toggle', 'aria-expanded': 'false', 'aria-haspopup': 'dialog', 'data-silent': '1',
