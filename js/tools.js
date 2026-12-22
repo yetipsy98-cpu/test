@@ -1640,7 +1640,17 @@
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = road.toll > 0 ? '#b7791f' : '#46515d'; ctx.lineWidth = 5; ctx.stroke();
       ctx.restore();
     }
-        // 玩家交通信号灯在所有地图图层中保持可见。
+        // 待确认的道路草案也要在地图上可见，使用虚线与亮色区分已建道路，避免“草案里有、地图上没有”。
+    if (g.emptySandbox && g.draft) for (const road of (g.draft.roads || []).slice(g.draft.roadBaseCount || 0)) {
+      const a = R.P(road.a[0], road.a[1], 0), b = R.P(road.b[0], road.b[1], 0);
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 10; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = '#20a4d8'; ctx.lineWidth = 6; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -R.time * 18; ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1683b8'; ctx.lineWidth = 2;
+      for (const p of [a, b]) { ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      ctx.restore();
+    }
+    // 玩家交通信号灯在所有地图图层中保持可见。
     if (g.city.sandboxSignals && g.city.sandboxSignals.length) for (const p0 of g.city.sandboxSignals) { const p = R.P(p0[0], p0[1], 0); ctx.save(); ctx.fillStyle = '#e11d48'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
     // 绘线预览
     if (this.platDrag) {
@@ -1665,7 +1675,7 @@
         ctx.strokeStyle = 'rgba(255,255,255,0.96)'; ctx.lineWidth = Math.max(8, Math.min(15, R.z * 0.48)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(q.x, q.y); ctx.stroke();
         ctx.strokeStyle = col; ctx.lineWidth = Math.max(4, Math.min(10, R.z * 0.34)); ctx.setLineDash([10, 6]); ctx.lineDashOffset = -R.time * 18; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(q.x, q.y); ctx.stroke(); ctx.setLineDash([]);
         ctx.fillStyle = '#fff'; ctx.strokeStyle = col; ctx.lineWidth = 2; for (const p of [a, q]) { ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-        const km = U.dist(p0[0], p0[1], cur.x, cur.y) * CFG.CELL_M / 1000, label = km.toFixed(1) + ' km' + (this.roadToll ? ' · 收费 ' + this.roadToll + '/公里' : ' · 免费');
+        const km = U.dist(p0[0], p0[1], cur.x, cur.y) * CFG.CELL_M / 1000, classK = { 1: 0.08, 2: 0.12, 3: 0.18, 4: 0.28 }, estimate = km * CFG.cost.trackPerKm.surface * (classK[this.roadClass] || classK[2]) * CM.Metro.costIndex(g.clock.y), label = km.toFixed(1) + ' km · 估价 ' + U.fmtMoney(estimate) + (this.roadToll ? ' · 收费 ' + this.roadToll + '/公里' : ' · 免费');
         const mx = (a.x + q.x) / 2, my = (a.y + q.y) / 2; ctx.font = '600 12px system-ui'; const tw = ctx.measureText(label).width + 16; ctx.fillStyle = 'rgba(30,42,60,.92)'; if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(mx - tw / 2, my - 22, tw, 20, 10); ctx.fill(); } else ctx.fillRect(mx - tw / 2, my - 22, tw, 20); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, mx, my - 12);
       } else { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#3c76d2'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(q.x, q.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       ctx.restore();
