@@ -9,7 +9,7 @@
     this.R = R; this.ui = ui;
     this.tool = 'select';
     this.zoneType = CM.LU.RES; this.zoneBrush = 1;
-    this.roadClass = 2; this.roadToll = 0; this.roadLevel = 'surface'; this.roadStart = null; this.facilityType = 'hosp'; this.busDraft = []; this.busStopFlags = []; this.busPointMode = 'stop'; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2; this.busType = 'standard'; this.busDepot = 'local'; this.busTerminal = 'local';
+    this.roadClass = 2; this.roadToll = 0; this.roadLevel = 'surface'; this.roadStart = null; this.facilityType = 'hosp'; this.zoneName = '新区'; this.zoneDistrictId = 0; this.linePurpose = 'service'; this.busDraft = []; this.busStopFlags = []; this.busPointMode = 'stop'; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2; this.busType = 'standard'; this.busDepot = 'local'; this.busTerminal = 'local';
     this.buildType = 'underground'; this.stationSize = 'M'; this.platLen = 'M'; this.platForm = null;
     this.stationMode = 'station'; this.linkFrom = null; this.linkWidth = 'std';   // 建站工具：建车站或修换乘通道（v3.7）
     this.lineChoice = 'new';
@@ -974,7 +974,7 @@
         const c = g.city.cellAt(w.x, w.y), size = Math.max(1, this.zoneBrush | 0), half = Math.floor(size / 2), cx = c >= 0 ? c % g.city.W : -1, cy = c >= 0 ? (c / g.city.W | 0) : -1;
         if (c < 0) { ui.toast('请在地图范围内规划', 'info'); break; }
         let changed = 0, rejected = null;
-        for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) { const q = g.city.cellAt(cx + dx + 0.5, cy + dy + 0.5), res = g.city.zoneCell(q, this.zoneType); if (res.ok && res.changed) changed++; else if (!res.ok) rejected ||= res.reason; }
+        for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) { const q = g.city.cellAt(cx + dx + 0.5, cy + dy + 0.5), res = g.city.zoneCell(q, this.zoneType, this.zoneDistrictId); if (res.ok && res.changed) changed++; else if (!res.ok) rejected ||= res.reason; }
         if (changed) { g.touch(); sfx('place'); ui.toast('已规划 ' + changed + ' 个地块' + (rejected ? '；部分地块不可规划' : ''), 'good'); }
         else ui.toast(rejected || '地块规划没有变化', 'info');
         break;
