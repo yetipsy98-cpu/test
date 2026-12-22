@@ -4,6 +4,7 @@
   const AX = CM.Accessibility;
   const U = CM.U, CFG = CM.CFG, D = CM.DATA, M = CM.Metro;
   const h = U.h, I = CM.ICON, ic = CM.icon;
+  const unitAmount = function (value) { const m = CFG.money || {}; return (m.sym || '') + Number(value || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' ' + (m.unit || '元'); };
   const snd = function (name) { if (CM.Sound) CM.Sound.play(name); };
 
   // 滑块的已选部分着色（v2.7 界面打磨）：浏览器的滑块没有「已填充轨道」，用 CSS 变量 --p 画出来。
@@ -1457,7 +1458,7 @@
     try { el.innerHTML = ''; } finally { this._replacingToolOpts = false; }
     if (gate) {
       el.append(hint('road', '此收费站连接到一段道路；只有车辆经过收费站所在路段时收费。', '调整收费站票价'),
-        grp('每次通行费', segc(gate.tollRate, [[0, '免费'], [0.5, U.fmtMoney(0.5)], [1, U.fmtMoney(1)], [2, U.fmtMoney(2)], [3, U.fmtMoney(3)], [5, U.fmtMoney(5)]], function (v) { if (g.city.setSandboxToll(gate.id, v)) { g.model.roadVer = -1; g.model.wake(2); g.touch(); self.markUnsaved(); g.invalidatePrediction('收费站票价已修改'); self.renderDraftbar(); } })),
+        grp('每次通行费', segc(gate.tollRate, [[0, '免费'], [0.5, unitAmount(0.5) + '/次'], [1, unitAmount(1) + '/次'], [2, unitAmount(2) + '/次'], [3, unitAmount(3) + '/次'], [5, unitAmount(5) + '/次']], function (v) { if (g.city.setSandboxToll(gate.id, v)) { g.model.roadVer = -1; g.model.wake(2); g.touch(); self.markUnsaved(); g.invalidatePrediction('收费站票价已修改'); self.renderDraftbar(); } })),
         h('div', { class: 'note' }, '费用按每次经过本站收取；普通道路保持免费。'));
     } else if (T.tool === 'bus') {
       const bd = CM.Bus.daily(g, g.model.dayType), transportEstimate = g.draft ? g.draftEval().transportCost || 0 : 0;
@@ -1483,7 +1484,7 @@
         (g.busRoutes || []).map(function (r) {
           const d = bd.routes.find(x => x.id === r.id), p = d ? Math.round(d.riders) : 0;
           const adjust = function (key, delta, min, max) { r[key] = Math.max(min, Math.min(max, (r[key] || 0) + delta)); g.touch(); self.renderToolOpts(); };
-          return h('div', { class: 'note' }, r.name + ' · ' + r.buses + ' 辆 · ' + ({ mini: '小型', standard: '标准', articulated: '铰接' }[r.busType || 'standard']) + ' · ' + ({ local: '车场', terminal: '巴士总站', hub: '综合枢纽' }[r.depotType || 'local']) + ' → ' + ({ local: '沿线终点', terminal: '巴士总站', hub: '综合枢纽' }[r.terminalType || 'local']) + ' · 间隔 ' + r.interval + ' 分钟 · 票价 ' + U.fmtMoney(r.fare || 0) +
+          return h('div', { class: 'note' }, r.name + ' · ' + r.buses + ' 辆 · ' + ({ mini: '小型', standard: '标准', articulated: '铰接' }[r.busType || 'standard']) + ' · ' + ({ local: '车场', terminal: '巴士总站', hub: '综合枢纽' }[r.depotType || 'local']) + ' → ' + ({ local: '沿线终点', terminal: '巴士总站', hub: '综合枢纽' }[r.terminalType || 'local']) + ' · 间隔 ' + r.interval + ' 分钟 · 票价 ' + unitAmount(r.fare || 0) +
             ' · 日客流约 ' + U.fmtPeople(p) + ' · 日收入 ' + U.fmtMoney(d ? d.income : 0) + ' · 日成本 ' + U.fmtMoney(d ? d.cost : 0),
             h('div', { class: 'seg-ctl sm' },
               h('button', { class: 'btn sm ghost', onclick: function () { adjust('buses', -1, 1, 30); } }, '−车'),
