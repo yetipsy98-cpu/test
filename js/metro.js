@@ -1665,7 +1665,8 @@
       const tp = M.lineTopo(net, lid);
       C.topo.set(lid, tp);
       C.lines.push(line);
-      if (tp.topo === 'invalid' || tp.topo === 'empty') continue;
+      // Depot access tracks never create passenger service or ticket revenue.
+      if (line.depotOnly || tp.topo === 'invalid' || tp.topo === 'empty') continue;
       if (tp.routes.some(function (rt) { return rt.segs.some(function (ref) { return !C.segs.has(ref.id); }); })) continue;
       const SY = M.sysOf(line), CB = SY && SY.carsBySize || mc.carsBySize, CC = SY && SY.carCap || mc.carCap, DW = SY && SY.dwell != null ? SY.dwell : mc.dwell;   // 双制式（v3.6）
       const vk = M.lineKmh(line) / 80 * (SY && SY.vmaxK || 1), grade = M.speedGrade(line), bases = [];   // 运行速度按建设方式的基准速度等比调整（未设定为 80 km/h，即基准速度）
