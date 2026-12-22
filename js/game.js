@@ -84,7 +84,7 @@
       g.econ = new CM.Economy(g.mode, g.clock.y, g.clock.m);
       if (g.emptySandbox) g.sandboxFunds = CFG.economy.startFunds || 300000;
       if (CM.Guangfo && !opts.emptySandbox) CM.Guangfo.seed(g.econ);
-      g.model.fare = g.econ.fare; g.model.crossFee = g.econ.cross;
+      g.model.fare = CM.Model.networkFare(g.net, g.econ.fare); g.model.crossFee = g.econ.cross;
       g.tasks = new CM.Tasks();
       g.model.onSolveProgress = function (f) { lp(0.3 + (pre ? 0.08 : 0.62) * f, '计算居民出行'); };
       try { if (sync) g.model.solveNow(4); else yield* g.model.solveGen(4); } finally { g.model.onSolveProgress = null; }
@@ -213,7 +213,7 @@
     try { if (sync) model.solveNow(4); else { yield* model.solveGen(2); model.wake(4); } } finally { model.onSolveProgress = null; }
     // 按所选年份重新开账：票价、拨款口径与任务从这一年开始；开局前的任务与统计不保留
     this.econ = new CM.Economy(this.mode, this.clock.y, this.clock.m);
-    model.fare = this.econ.fare; model.crossFee = this.econ.cross;
+    model.fare = CM.Model.networkFare(this.net, this.econ.fare); model.crossFee = this.econ.cross;
     if (this.macro && CM.Macro) CM.Macro.sync(this);
     this.startYear = this.clock.y;
     this.tasks = new CM.Tasks();
@@ -351,7 +351,7 @@
     this._trafficCacheTarget = null;
     const model = new CM.Model(this.city, { deferDemand: true });
     model.habitAge = Game.habitAge(this);
-    model.fare = this.econ.fare;
+    model.fare = CM.Model.networkFare(this.net, this.econ.fare);
     model.crossFee = this.econ.cross;
     if (this.fleet && CM.Fleet) model.fleetSource = net => CM.Fleet.plan(this, net);
     model.setYear(year);
@@ -582,7 +582,7 @@
     // 票价随物价（v2.6.1）：1 月自动调价或提醒
     if (m === 1) {
       const fy = this.econ.fareYearly(y, m);
-      if (fy.changed) { model.fare = this.econ.fare; model.crossFee = this.econ.cross; model.wake(2); this.logEvent({ tag: '经营', title: '票价随物价调整', desc: CM.UI.fareText(this.econ.fare, true) }); }
+      if (fy.changed) { model.fare = CM.Model.networkFare(this.net, this.econ.fare); model.crossFee = this.econ.cross; model.wake(2); this.logEvent({ tag: '经营', title: '票价随物价调整', desc: CM.UI.fareText(this.econ.fare, true) }); }
       else if (fy.remind) {
         this.logEvent({ tag: '经营', title: '票价实际水平只有开局时的 ' + Math.round(fy.real * 100) + '%', desc: '物价上涨后，票价一直没有调整。可以在地铁芯的「票价管理」调价，或开启随物价自动调价。' });
         this.emit('toast', { kind: 'info', text: '票价实际水平只有开局时的 ' + Math.round(fy.real * 100) + '%，运营成本却一直在涨', fare: true });
@@ -1472,7 +1472,7 @@
       function* initModel(state) {
         g.model = new CM.Model(g.city, {deferDemand:true});
         g.model.habitAge = Game.habitAge(g);
-        g.model.fare = g.econ.fare; g.model.crossFee = g.econ.cross;
+        g.model.fare = CM.Model.networkFare(g.net, g.econ.fare); g.model.crossFee = g.econ.cross;
         g.model.setYear(s.trafficYear != null ? s.trafficYear : g.clock.y + (g.clock.m - 1) / 12);   // 不刷新的月份里，交通结果对应的年份早于当前日期（v2.6）
         g.model.setDayType(CM.Model.dayType(g.clock.y, g.clock.m, g.clock.d));
         g.model.buildZones();
@@ -1492,7 +1492,7 @@
       g.xferV = s.xferV === 1 || !g.compiled.routes.length ? 1 : 0;
       g.model.legacyXfer = !g.xferV;
       g.model.setNetwork(g.compiled);
-      g.model.fare = g.econ.fare; g.model.crossFee = g.econ.cross;
+      g.model.fare = CM.Model.networkFare(g.net, g.econ.fare); g.model.crossFee = g.econ.cross;
       g.buildSeq = Number.isSafeInteger(s.buildSeq) && s.buildSeq > 0 ? s.buildSeq : 0;
       g.corp = s.corp && Array.isArray(s.corp.contracts) ? (CM.Corp ? CM.Corp.restore(s.corp, g.ym()) : s.corp) : null;
       g.fleet = s.fleet && Array.isArray(s.fleet.trains) ? s.fleet : null;
