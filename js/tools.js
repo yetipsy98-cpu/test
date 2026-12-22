@@ -8,6 +8,7 @@
   function Tools(R, ui) {
     this.R = R; this.ui = ui;
     this.tool = 'select';
+    this.zoneType = CM.LU.RES;
     this.buildType = 'underground'; this.stationSize = 'M'; this.platLen = 'M'; this.platForm = null;
     this.stationMode = 'station'; this.linkFrom = null; this.linkWidth = 'std';   // 建站工具：建车站或修换乘通道（v3.7）
     this.lineChoice = 'new';
@@ -935,6 +936,16 @@
     // 多选：Ctrl / Shift + 点击车站或轨道（选择、修改工具）
     if (multiKey && (st || seg) && (this.tool === 'select' || this.tool === 'edit' || this.tool === 'demolish')) { ui.toggleMulti(st ? 'station' : 'seg', st || seg); this.updateHover(sx, sy, mod); return; }
     switch (this.tool) {
+      case 'zone': {
+        const c = g.city.cellAt(w.x, w.y);
+        const result = g.city.zoneCell(c, this.zoneType);
+        if (!result.ok) ui.toast(result.reason, 'info');
+        else {
+          g.touch();
+          if (result.changed) sfx('place');
+        }
+        break;
+      }
       case 'measure': {
         const m = this.meas, s = st && this.net().stations[st];
         if (m.done) { m.pts = []; m.done = false; }

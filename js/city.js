@@ -2007,6 +2007,21 @@
     return { pop: p, jobs: j };
   };
 
+  // 玩家规划：设置空地未来用地，并立即在地图上显示。已有人口/岗位的地块保留现状，规划在后续更新与重新开发时生效。
+  City.prototype.zoneCell = function (c, landUse) {
+    if (!Number.isInteger(c) || c < 0 || c >= this.N) return { ok: false, reason: '请在地图范围内规划' };
+    if (![LU.RURAL, LU.RES, LU.COM, LU.IND, LU.MIX, LU.PARK].includes(landUse)) return { ok: false, reason: '这个用地类型不可规划' };
+    if (this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER || this.lu[c] === LU.HILL || this.lu[c] === LU.AIRPORT || this.lu[c] === LU.LANDMARK || this.protectedId[c]) {
+      return { ok: false, reason: '水域、山地、机场与保护用地不能改规划' };
+    }
+    const same = this.plan[c] === landUse;
+    this.plan[c] = landUse;
+    if (this.pop[c] + this.jobs[c] < 80) this.lu[c] = landUse;
+    this.dirty.add(c);
+    this.version++;
+    return { ok: true, changed: !same, developed: this.pop[c] + this.jobs[c] >= 80 };
+  };
+
   // ---------------- 城市发展（每月） ----------------
   // ctx: { year, monthIndex, zoneAccess (Float32Array 0..1), cellWalk (Float32Array m), coverage, econ, pull }
   // pull（v2.3 地铁带动发展，可空）：{ field 每格的车站吸引, M 线网成熟度 0–1, w 车站吸引的权重 }，见 Game.metroPull
@@ -2394,6 +2409,7 @@
   City.prototype.serialize = function () {
     const out = {
       seed: this.seed,
+      plan: U.packTyped(this.plan, 'u8'),
       pop: U.packTyped(this.pop, 'f32'), jobs: U.packTyped(this.jobs, 'f32'), bh: U.packTyped(this.bh, 'f32'),
       taken: U.packTyped(this.taken, 'f32'), lu: U.packTyped(this.lu, 'u8'), street: U.packTyped(this.street, 'u8'),
       urbanYear: U.packTyped(this.urbanYear, 'u16'),
@@ -2558,6 +2574,8 @@
         }
       }
     }
+    // 玩家自定义用地规划在恢复历史/地形修订后覆盖生成规划；旧存档没有该字段时沿用原规则。
+    if (s.plan) this.plan = chk(U.unpackTyped(s.plan), N);
     // Newly defined park / protected areas retain their intended land use after upgrade.
     for (let c = 0; c < N; c++) if (this.regions[this.region[c]].park && this.landFrac[c] >= 0.5 && this.lu[c] === LU.RURAL) { this.lu[c] = this.plan[c] = LU.PARK; this.isPark[c] = 1; }
     this.eArt.fill(0); this.eName.fill(0); this.roadsBuilt.fill(0);
