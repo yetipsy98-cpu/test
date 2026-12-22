@@ -351,7 +351,10 @@
   const cityArrays = ['pop', 'jobs', 'bh', 'taken', 'lu', 'street', 'urbanYear'];
   const packedWidths = new Map([['f32', 4], ['i32', 4], ['u16', 2], ['i16', 2], ['u8', 1]]);
   function validateCityDimensions(payload, map) {
-    const cells = map.cfg.W * map.cfg.H;
+    const preset = { small: 0.5, medium: 0.75, large: 1 }, factor = payload.meta.map === 'sandbox' ? (preset[payload.meta.sandboxSize] || preset.medium) : 1, zone = Math.max(1, map.cfg.ZONE | 0);
+    const width = payload.meta.map === 'sandbox' ? Math.max(zone * 16, Math.floor(map.cfg.W * factor / zone) * zone) : map.cfg.W;
+    const height = payload.meta.map === 'sandbox' ? Math.max(zone * 16, Math.floor(map.cfg.H * factor / zone) * zone) : map.cfg.H;
+    const cells = width * height;
     const verify = name => {
       const a = payload.city[name], size = packedWidths.get(a?.t), bytes = cells * size, pad = (3 - bytes % 3) % 3;
       if (!size || a.n !== cells || typeof a.b !== 'string' || a.b.length !== 4 * Math.ceil(bytes / 3) ||
