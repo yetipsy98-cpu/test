@@ -648,7 +648,7 @@
     const query = params.toString();
     return query ? geo.file + '?' + query : geo.file;
   };
-  CM.geoReady = function (id) { const m = MAPS[id]; return !!(m && m.geo && (!m.geo.file || m.geo.water)); };
+  CM.geoReady = function (id) { const m = MAPS[id]; return !!(m && m.geo && (id === 'sandbox' ? Array.isArray(m.geo.water) : (!m.geo.file || m.geo.water))); };
   // 地图缓存与玩家档案分开，按产品和内容指纹隔离。缓存不可用时仍可走原来的带校验脚本。
   const geoURLs = new Map();
   const cacheName = 'city-metro-geo-v1-' + CFG.saves.prefix;
@@ -770,7 +770,17 @@
     const m = MAPS[id];
     if (warm && warm.id !== id) warm.controller.abort();
     if (m) CM.MapTiles?.load(m);
-    if (!m || CM.geoReady(id)) return Promise.resolve(m || null);
+    if (!m) return Promise.resolve(null);
+    if (id === 'sandbox' && !Array.isArray(m.geo.water)) {
+      if (!geoLoads[id]) geoLoads[id] = (async function () {
+        const source = await CM.loadGeo('gz');
+        if (!source || !Array.isArray(source.geo.water)) throw new Error('自然地形载入失败');
+        for (const key of ['water', 'parks', 'reserves', 'woods']) m.geo[key] = source.geo[key] || [];
+        return m;
+      })().finally(function () { delete geoLoads[id]; });
+      return geoLoads[id];
+    }
+    if (CM.geoReady(id)) return Promise.resolve(m);
     if (!geoLoads[id]) geoLoads[id] = (async function () {
       let full = await cachedGeo(m);
       if (!full) {
