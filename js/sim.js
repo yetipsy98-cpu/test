@@ -1371,7 +1371,7 @@
     };
   };
   // 票价（v2.1 第二轮）：统一票价（flat）或按里程计费（dist：起步价 flat 含 km0 公里，之后每 step 公里加 inc，最高 cap，0 为不封顶）。
-  // 里程取所选进出站之间的地铁乘车距离，换乘不另收费；统一票价时 inc 为 0，与原来的计算逐位相同
+  // 历史里程票价计算留作兼容；线路独立票价由 routeBoard 按实际上车线路分别记账。
   Model.prototype.fareFor = function () { return this.fare.flat; };
   // Per-line metro tickets: retain each line's price and use a segment-weighted network average in the mode-choice model.
   Model.networkFare = function (net, base) {
