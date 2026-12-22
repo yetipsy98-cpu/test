@@ -1534,7 +1534,7 @@
           h('button', { class: 'btn sm primary', onclick: function () {
             const created = g.city.createPlanDistrict(T.zoneName, T.zoneType);
             if (!created.ok) { self.toast(created.reason, 'info'); return; }
-            T.zoneDistrictId = created.id; self.renderToolOpts(); self.toast('新区「' + created.name + '」已建立；接下来在地图上规划地块', 'good');
+            T.zoneDistrictId = created.id; g.touch(); self.renderToolOpts(); self.toast('新区「' + created.name + '」已建立；接下来在地图上规划地块', 'good');
           } }, '创建新区')),
         h('div', { class: 'row wrap', style: { gap: '6px' } }, districtSelect,
           h('span', { class: 'tiny muted' }, activeDistrict ? '当前：' + activeDistrict.name : '新规划不归入命名新区')),
