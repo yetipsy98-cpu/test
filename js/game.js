@@ -970,14 +970,16 @@
     d.liveSnap = null; d.ver++; this.invalidatePrediction(); this.emit('draft');
   };
   Game.prototype.undo = function () {
-    const d = this.draft; if (!d || !d.undo.length) return false;
-    d.redo.push(JSON.stringify(d.net)); d.net = JSON.parse(d.undo.pop()); d.ver++;
-    this.invalidatePrediction(); this.emit('draft'); return true;
+    const d = this.draft; if (!d) return false;
+    if (d.transportUndo && d.transportUndo.length) { d.transportRedo.push(JSON.stringify({ roads: d.roads, busRoutes: d.busRoutes })); const x = JSON.parse(d.transportUndo.pop()); d.roads = x.roads; d.busRoutes = x.busRoutes; }
+    else { if (!d.undo.length) return false; d.redo.push(JSON.stringify(d.net)); d.net = JSON.parse(d.undo.pop()); }
+    d.ver++; d.evalVer = -1; this.invalidatePrediction(); this.emit('draft'); return true;
   };
   Game.prototype.redo = function () {
-    const d = this.draft; if (!d || !d.redo.length) return false;
-    d.undo.push(JSON.stringify(d.net)); d.net = JSON.parse(d.redo.pop()); d.ver++;
-    this.invalidatePrediction(); this.emit('draft'); return true;
+    const d = this.draft; if (!d) return false;
+    if (d.transportRedo && d.transportRedo.length) { d.transportUndo.push(JSON.stringify({ roads: d.roads, busRoutes: d.busRoutes })); const x = JSON.parse(d.transportRedo.pop()); d.roads = x.roads; d.busRoutes = x.busRoutes; }
+    else { if (!d.redo.length) return false; d.undo.push(JSON.stringify(d.net)); d.net = JSON.parse(d.redo.pop()); }
+    d.ver++; d.evalVer = -1; this.invalidatePrediction(); this.emit('draft'); return true;
   };
   Game.prototype.cancelDraft = function () {
     if (!this.draft) return;
@@ -1137,8 +1139,20 @@
         this.impactReport = { status: 'waiting', at: [this.clock.y, this.clock.m] };
       }
     }
+    if (this.emptySandbox) {
+      for (const road of (d.roads || []).slice(d.roadBaseCount || 0)) {
+        const built = this.city.addSandboxRoad(road.a, road.b, road.cls, road.toll);
+        if (!built.ok) return { ok: false, reason: '道路建设校验失败：' + built.reason };
+        this.city.sandboxRoads[this.city.sandboxRoads.length - 1].id = road.id;
+      }
+      this.busRoutes = M.clone(d.busRoutes || this.busRoutes || []);
+      this.city.updateStreets(); this.city.buildGraphs(); this._graphsDirty = true;
+      this.sandboxFunds = Math.max(0, (this.sandboxFunds || 0) - ev.total);
+      this.touch();
+    }
+    const transportSummary = ev.transportCount ? '，道路与公交 ' + ev.transportCount + ' 项' : '';
     this.draft = null;
-    this.logEvent({ tag: '建设', title: '建设完成并投入运营', desc: summary + (ev.total > 0 ? '，费用 ' + U.fmtMoney(ev.total) : '，无费用') });
+    this.logEvent({ tag: '建设', title: '建设完成并投入运营', desc: summary + transportSummary + (ev.total > 0 ? '，费用 ' + U.fmtMoney(ev.total) : '，无费用') });
     this.tasks?.quickCheck?.(this).forEach((o) => this.logTask(o));
     if (CM.Milestones) CM.Milestones.onNetwork(this);
     this.emit('network');
