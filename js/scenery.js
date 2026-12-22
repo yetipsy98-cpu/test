@@ -22,6 +22,10 @@
       dismiss(this);
       this.scenePaused = false;
       CM.Settings.set('mapView', '2d');
+      // 运行时渲染错误（而非开局前检测失败）没有 retry 回调。
+      // 仅改设置会让当前相机继续保持 3D，下一帧又会抛出 WebGL 错误并重新打开弹窗。
+      this.setMapView('2d');
+      ui.updateViewButton();
       if (retry) retry();
     };
     dlg.append(h('h2', {id:'scene-title'}, '三维地图暂时不可用'),
