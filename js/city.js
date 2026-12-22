@@ -16,7 +16,7 @@
     this.W = CFG.W; this.H = CFG.H; this.N = this.W * this.H;
     this.VW = this.W + 1; this.VH = this.H + 1; this.V = this.VW * this.VH;
     this.version = 0; this.roadVersion = 0; this.roadGrowthVersion = 0;
-    this.sandboxRoads = [];
+    this.sandboxRoads = []; this.sandboxSignals = []; this.planFac = []; this.planFacVer = 0;
     this.lockVer = 0;        // 区域开放状态（可建设范围缓存，见 lockState）
     this.geoVer = 0;         // 线路几何依赖的城市数据（水面、铁路、地标、机场）：月度增长不变，线路几何不必每月重算
     this.dirty = new Set();
@@ -1702,6 +1702,25 @@
         if (!block[e] && r.toll > this.eToll[e]) this.eToll[e] = r.toll;
       }
     }
+    this.syncSandboxRoadVisuals();
+  };
+  City.prototype.syncSandboxRoadVisuals = function () {
+    if (!this.roadGroups || !this.roadWays || !this.roadsBuilt) return;
+    if (this._sandboxVisualCount === (this.sandboxRoads || []).length && this._sandboxVisualBase === this.roadGroups.filter(g => !g.player).length) return;
+    const base = this.roadGroups.filter(g => !g.player).length;
+    this.roadGroups = this.roadGroups.filter(g => !g.player);
+    this.roadWays = this.roadWays.filter(w => w.g < base);
+    this.roadNames = [''].concat(this.roadGroups.map(g => g.name || ''));
+    const built = new Uint8Array(base + this.sandboxRoads.length); built.set(this.roadsBuilt.subarray(0, base));
+    for (let i = 0; i < this.sandboxRoads.length; i++) {
+      const r = this.sandboxRoads[i], p = Float32Array.from([r.a[0], r.a[1], r.b[0], r.b[1]]), name = '自建道路 ' + (i + 1);
+      const group = { name: name, cls: Math.max(2, r.cls | 0), flags: 0, ways: [p], bbox: CM.Geo.bbox(p), year: CFG.START.y, sim: true, player: true, toll: r.toll || 0 };
+      const gi = this.roadGroups.length; this.roadGroups.push(group); this.roadWays.push({ g: gi, p: p, bbox: group.bbox }); this.roadNames.push(name); built[gi] = 1;
+    }
+    this.roadsBuilt = built;
+    this.roadWayBk = CM.Geo.buckets(this.roadWays, 4, this.W, this.H);
+    this._sandboxVisualCount = this.sandboxRoads.length; this._sandboxVisualBase = base;
+    this.roadVersion++;
   };
   // 构建步行图（CSR）与汽车图（收缩后的路段 + 小区连接线）
   // 分步执行（v2.5 性能）：月结时每步之间让出主线程；结果与一次算完相同
@@ -2464,6 +2483,8 @@
       seed: this.seed,
       plan: U.packTyped(this.plan, 'u8'),
       sandboxRoads: this.sandboxRoads && this.sandboxRoads.length ? this.sandboxRoads : undefined,
+      sandboxSignals: this.sandboxSignals && this.sandboxSignals.length ? this.sandboxSignals : undefined,
+      planFac: this.planFac && this.planFac.length ? this.planFac : undefined,
       pop: U.packTyped(this.pop, 'f32'), jobs: U.packTyped(this.jobs, 'f32'), bh: U.packTyped(this.bh, 'f32'),
       taken: U.packTyped(this.taken, 'f32'), lu: U.packTyped(this.lu, 'u8'), street: U.packTyped(this.street, 'u8'),
       urbanYear: U.packTyped(this.urbanYear, 'u16'),
@@ -2510,6 +2531,8 @@
   City.prototype.restore = function (s, year) { const it = this.restoreGen(s, year); let r = it.next(); while (!r.done) r = it.next(); };
   City.prototype.restoreGen = function* (s, year) {
     this.sandboxRoads = Array.isArray(s.sandboxRoads) ? s.sandboxRoads.filter(r => r && Array.isArray(r.a) && Array.isArray(r.b) && [1, 2, 3, 4].includes(r.cls)) : [];
+    this.sandboxSignals = Array.isArray(s.sandboxSignals) ? s.sandboxSignals.filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) : [];
+    this.planFac = Array.isArray(s.planFac) ? s.planFac.filter(f => f && typeof f.t === 'string' && Array.isArray(f.at)) : []; this.planFacVer = this.planFac.length;
     this.lockRuleOld = (s.lockRule || 1) < 3; this.lockVer++; this._lk = null;
     const N = this.N;
     const chk = function (a, n) { if (a.length !== n) throw new Error('城市数据尺寸不符'); return a; };
