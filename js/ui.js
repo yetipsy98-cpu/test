@@ -1456,23 +1456,28 @@
     try { el.innerHTML = ''; } finally { this._replacingToolOpts = false; }
     if (T.tool === 'bus') {
       const bd = CM.Bus.daily(g, g.model.dayType), transportEstimate = g.draft ? g.draftEval().transportCost || 0 : 0;
-      const finish = h('button', { class: 'btn sm primary', disabled: T.busDraft.length < 2 ? true : null, 'data-tip': T.busDraft.length < 2 ? '至少设置两个公交站后才能完成' : '按道路最短路径连接为公交环线', onclick: function () {
-        const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval, T.busFare, true);
+      const busChoice = function (key, items) { return h('div', { class: 'seg-ctl sm bus-choice-grid' }, items.map(function (x) { return h('button', { class: T[key] === x.id ? 'on' : '', 'data-silent': '1', onclick: function () { T[key] = x.id; self.renderToolOpts(); } }, ic(x.icon, 17), h('span', null, x.name), h('small', null, x.note)); })); };
+      const finish = h('button', { class: 'btn sm primary', disabled: T.busDraft.length < 2 ? true : null, 'data-tip': T.busDraft.length < 2 ? '至少设置两个公交站后才能完成' : '按点击顺序沿路网连接各经停点并闭合环线', onclick: function () {
+        const result = CM.Bus.make(g, T.busDraft, T.busBuses, T.busInterval, T.busFare, true, T.busType, T.busDepot, T.busTerminal);
         if (result.error) { self.toast(result.error, 'bad'); return; }
         const staged = g.stageSandboxBus(result.route);
         if (staged.error) { self.toast(staged.error, 'bad'); return; }
         T.busDraft = []; T.busPreview = null; self.renderToolOpts(); self.renderDraftbar(); self.toast(result.route.name + ' 已加入建设草案；确认后购置车辆并开通', 'good');
       } }, '完成公交线');
       const clear = h('button', { class: 'btn sm ghost', onclick: function () { T.busDraft = []; T.busPreview = null; self.renderToolOpts(); } }, '清空站点');
-      el.append(hint('car', '依次点击道路附近设置公交站；完成后按最短道路路径连接成环线。', '依次点道路设站，完成后生成公交环线'),
-        finish, clear, h('div', { class: 'note' }, '交通草案施工估价：' + U.fmtMoney(transportEstimate) + ' · 新线路加入草案后可撤销；确认建设时扣款。'), grp('车辆数', segc(T.busBuses, [[2, '2 辆'], [4, '4 辆'], [8, '8 辆'], [12, '12 辆']], function (v) { T.busBuses = v; })),
+      el.append(hint('car', '点击道路上的经停/转弯点，按顺序沿道路走向连接，最后闭合成环线。每个点都会成为站点。', '沿道路点击经停与转弯点'),
+        finish, clear, h('div', { class: 'note' }, '交通草案施工估价：' + U.fmtMoney(transportEstimate) + ' · 新线路加入草案后可撤销；确认建设时扣款。'),
+        grp('车辆类别', busChoice('busType', [{ id: 'mini', name: '小型巴士', note: '28 座 · 社区线', icon: 'bus' }, { id: 'standard', name: '标准公交', note: '55 座 · 常规线', icon: 'bus' }, { id: 'articulated', name: '铰接公交', note: '90 座 · 干线', icon: 'tram' }])),
+        grp('车场 / 始发', busChoice('busDepot', [{ id: 'local', name: '公交车场', note: '线路首站设车场', icon: 'road' }, { id: 'terminal', name: '巴士总站', note: '线路首站设总站', icon: 'station' }, { id: 'hub', name: '综合枢纽', note: '首站接驳地铁', icon: 'train' }])),
+        grp('终到设施', busChoice('busTerminal', [{ id: 'local', name: '沿线终点', note: '按所选线路终到', icon: 'bus' }, { id: 'terminal', name: '巴士总站', note: '标记为总站', icon: 'station' }, { id: 'hub', name: '综合枢纽', note: '地铁换乘点', icon: 'train' }])),
+        grp('车辆数', segc(T.busBuses, [[2, '2 辆'], [4, '4 辆'], [8, '8 辆'], [12, '12 辆']], function (v) { T.busBuses = v; })),
         grp('发车间隔', segc(T.busInterval, [[5, '5 分钟'], [10, '10 分钟'], [15, '15 分钟'], [20, '20 分钟']], function (v) { T.busInterval = v; })),
         grp('单程票价', segc(T.busFare, [[1, '1 元'], [2, '2 元'], [3, '3 元'], [4, '4 元']], function (v) { T.busFare = v; })),
         T.busDraft.length ? h('div', { class: 'note' }, '已选 ' + T.busDraft.length + ' 站 · 按道路顺序闭合为环线') : h('div', { class: 'note muted' }, '还没有站点：请在已建道路旁逐个点击至少两个站点。'),
         (g.busRoutes || []).map(function (r) {
           const d = bd.routes.find(x => x.id === r.id), p = d ? Math.round(d.riders) : 0;
           const adjust = function (key, delta, min, max) { r[key] = Math.max(min, Math.min(max, (r[key] || 0) + delta)); g.touch(); self.renderToolOpts(); };
-          return h('div', { class: 'note' }, r.name + ' · ' + r.buses + ' 辆 · 间隔 ' + r.interval + ' 分钟 · 票价 ' + U.fmtMoney(r.fare || 0) +
+          return h('div', { class: 'note' }, r.name + ' · ' + r.buses + ' 辆 · ' + ({ mini: '小型', standard: '标准', articulated: '铰接' }[r.busType || 'standard']) + ' · 间隔 ' + r.interval + ' 分钟 · 票价 ' + U.fmtMoney(r.fare || 0) +
             ' · 日客流约 ' + U.fmtPeople(p) + ' · 日收入 ' + U.fmtMoney(d ? d.income : 0) + ' · 日成本 ' + U.fmtMoney(d ? d.cost : 0),
             h('div', { class: 'seg-ctl sm' },
               h('button', { class: 'btn sm ghost', onclick: function () { adjust('buses', -1, 1, 30); } }, '−车'),
