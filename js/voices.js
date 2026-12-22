@@ -155,6 +155,15 @@
     if (CM.Bus && (g.busRoutes || []).length) { const bd = CM.Bus.daily(g, m.dayType); for (const r of bd.routes) { const util = r.riders / Math.max(1, r.capacity), weight = Math.max(400, r.riders); if (util > 0.86) post('bad', 'bus', r.name + ' 高峰太挤了，等了好几班才上得去，能不能加车？', weight, { bus: r.id }, ['公交', '拥挤'], r.name, '公交司机', ['bus', { r: r.name }], { r: r.name, util: util, riders: r.riders, capacity: r.capacity }); else if (util > 0.18 && r.net >= 0) post('good', 'bus', r.name + ' 班次和路线挺顺，去上班不用再绕远路了。', weight, { bus: r.id }, ['公交', '表扬'], r.name, '通勤族', ['bus', { r: r.name }], { r: r.name, util: util, riders: r.riders, net: r.net }); } }
     // 新放置的公共设施进入城市圈话题；客流与用途由交通模型的目的分布决定。
     for (const f of (g.city.planFac || []).slice(-3)) { const seed = hash(f.id + ym), kind = seed % 4 === 0 ? 'idea' : (seed % 4 === 1 ? 'bad' : 'good'), label = f.n || '公共设施'; const text0 = kind === 'bad' ? label + '附近车流和接送需求有点挤，希望补上安全过街和公交接驳。' : kind === 'idea' ? label + '周边能不能再加一条公交或步行连接？从附近住区过来还是有点绕。' : label + '开在这里很实用，附近居民看病、上学或周末活动方便多了。'; post(kind, 'fac', text0, 900 + seed % 2200, { fac: f.id }, ['公共设施', label], label, null, ['fac', { x: label }], { x: label, type: f.t }); }
+    if (g.emptySandbox) {
+      const roads = g.city.sandboxRoads || [], lights = g.city.sandboxSignals || [];
+      const toll = roads.filter(function (r) { return r.toll > 0; });
+      for (const r of toll.slice(0, 2)) post('idea', 'road', '这段收费道路确实省时间，能不能公开收费金额和免费绕行路线？', 700, { road: 'sandbox' }, ['道路收费', '建议'], '收费道路', '开车上班的', ['road', { r: '收费道路' }], { rate: r.toll });
+      if (lights.length) post('good', 'road', '主要路口装上信号灯后，过街和转弯更有秩序了。', 1200 * lights.length, { road: 'sandbox' }, ['道路规则', '信号灯'], '城市路口', '骑车通勤族', ['road', { r: '城市道路' }], { signals: lights.length });
+      const plans = g.city.plan || [], counts = [0, 0, 0, 0, 0]; for (const z of plans) if (z === CM.LU.RES) counts[0]++; else if (z === CM.LU.COM) counts[1]++; else if (z === CM.LU.IND) counts[2]++; else if (z === CM.LU.MIX) counts[3]++; else if (z === CM.LU.PARK) counts[4]++;
+      const names = ['住宅区', '商业区', '产业区', '混合用地', '公园绿地'], k = counts.indexOf(Math.max.apply(null, counts));
+      if (counts[k] > 0) post(k === 4 ? 'good' : 'idea', 'city', k === 4 ? '最近规划的公园让附近舒服多了，希望再补几条安全步行路。' : names[k] + '发展得挺快，公共交通、学校和医疗设施也要跟上。', Math.max(600, counts[k] * 120), null, ['城市规划', names[k]], names[k], null, ['city'], { type: names[k], blocks: counts[k] });
+    }
     // 票价负担（与满意度同一公式）
     const sf = g.econ.satFactors, d = m.daily || {};
     const fv = sf ? (sf.factors.find(function (f) { return /票价负担/.test(f.label); }) || {}).v || 0 : 0;
@@ -435,7 +444,7 @@
       if (neg) parts.push('最需要改进：' + clean(neg.label) + '。');
       parts.push('感谢每一位乘客的反馈！');
       let ps = U.clamp((sat - 35) / 55, 0.05, 0.9), pb = U.clamp((65 - sat) / 55, 0.04, 0.9), pm = Math.max(0.06, 1 - ps - pb); const t = ps + pb + pm; ps /= t; pb /= t; pm /= t;
-      const mx = Math.max(ps, pm, pb), votes = Math.max(120, Math.round((((g.model.daily && g.model.daily.metro) || 0)) / 40));
+      const mx = Math.max(ps, pm, pb), votes = Math.max(120, Math.round((((g.model.daily && g.model.daily.trips) || 0)) / 40));
       const poll = h('div', { class: 'vx-poll' }, [['满意', ps], ['一般', pm], ['不满意', pb]].map(function (o) {
         return h('div', { class: 'vx-opt' + (o[1] >= mx - 1e-9 ? ' top' : '') }, h('i', { style: { width: (o[1] * 100).toFixed(1) + '%' } }), h('span', null, o[0]), h('b', null, U.fmtPct(o[1], 0)));
       }), h('small', null, num(votes) + ' 票 · 本月结果'));
@@ -443,7 +452,7 @@
         h('div', { class: 'vx-pin' }, ic('pin', 13), '置顶'),
         h('span', { class: 'vx-ava', style: { background: 'var(--accent)' } }, ic('metro', 20)),
         h('div', { class: 'vx-body' },
-          h('div', { class: 'vx-who' }, h('b', null, CM.DATA.city + '地铁'), h('span', { class: 'vx-vb', html: XI.verified }), h('span', { class: 'vx-hd' }, '@metro_official · ' + g.clock.m + '月' + Math.max(1, g.clock.d - 1) + '日')),
+          h('div', { class: 'vx-who' }, h('b', null, CM.DATA.city + '交通管理局'), h('span', { class: 'vx-vb', html: XI.verified }), h('span', { class: 'vx-hd' }, '@metro_official · ' + g.clock.m + '月' + Math.max(1, g.clock.d - 1) + '日')),
           h('p', { class: 'vx-text' }, parts.map(function (s, i) { return i ? [sp, s] : s; })), poll));
     };
     const postEl = function (p, isNew) {
@@ -489,9 +498,9 @@
     };
     // 居民满意度视图（原「指标详情 · 居民满意度」）：分数与变化、构成因素（上月）、变化趋势、统计口径，以及被吐槽最多的方面
     const satView = function () {
-      const sat = g.econ.sat, hist = g.history, prev = hist.length > 1 ? hist[hist.length - 2].sat : null, sf = g.econ.satFactors, sk = sat >= 60 ? 'smile' : (sat >= 40 ? 'meh' : 'frown');
+      const score = Voices.satisfaction(g), sat = score.city, hist = g.history, prev = hist.length > 1 ? (hist[hist.length - 2].citySat ?? hist[hist.length - 2].sat) : null, sf = g.econ.satFactors, sk = sat >= 60 ? 'smile' : (sat >= 40 ? 'meh' : 'frown');
       head.replaceChildren(h('div', { class: 'vx-ht' }, h('button', { class: 'vx-backbtn', 'aria-label': '返回首页', onclick: function () { setView('feed'); } }, ic('arrowL', 18)),
-        h('b', null, '居民满意度'), h('small', null, CM.DATA.city + ' · ' + g.clock.y + '年' + g.clock.m + '月')));
+        h('b', null, '城市满意度'), h('small', null, CM.DATA.city + ' · ' + g.clock.y + '年' + g.clock.m + '月')));
       const nodes = [];
       nodes.push(h('div', { class: 'vx-sv-hero ' + sk },
         h('span', { class: 'vx-face' }, ic(sk, 30)),
@@ -499,7 +508,7 @@
           h('div', { class: 'vx-sv-num' }, h('b', null, String(Math.round(sat))), h('span', null, '/ 100'),
             prev != null && Math.abs(sat - prev) >= 0.05 ? h('em', { class: sat >= prev ? 'good' : 'bad' }, (sat >= prev ? '▲ ' : '▼ ') + U.fmtNum(Math.abs(sat - prev), 1) + ' 较上月') : null),
           h('small', null, (sf ? '目标值 ' + Math.round(sf.target) + ' · ' : '') + '每月向目标值靠近 25%' + (g.econ.mode === 'challenge' ? ' · 影响每月政府拨款' : ' · 自由建造中仅供参考')))));
-      nodes.push(h('section', { class: 'vx-sv-sec' }, h('h4', null, '交通分项满意度'), [['公交', score.bus], ['地铁', score.metro], ['道路', score.road]].map(function (x) { return h('div', { class: 'vx-f ' + (x[1] >= 65 ? 'good' : (x[1] < 45 ? 'bad' : 'zero')) }, h('span', null, x[0]), h('i', null, h('em', { style: { width: x[1] + '%' } })), h('b', null, x[1] + ' 分')); })));
+      nodes.push(h('section', { class: 'vx-sv-sec' }, h('h4', null, '交通分项满意度'), [[['公交', score.bus], ['地铁', score.metro], ['道路', score.road]]].map(function (x) { return h('div', { class: 'vx-f ' + (x[1] >= 65 ? 'good' : (x[1] < 45 ? 'bad' : 'zero')) }, h('span', null, x[0]), h('i', null, h('em', { style: { width: x[1] + '%' } })), h('b', null, x[1] + ' 分')); })));
       if (sf) {
         const mx = Math.max(1, ...sf.factors.map(function (f) { return Math.abs(f.v); }));
         nodes.push(h('section', { class: 'vx-sv-sec' }, h('h4', null, '构成因素（上月）'),
@@ -510,7 +519,7 @@
       if (hist.length > 1) {
         const arr = hist.slice(-120);
         nodes.push(h('section', { class: 'vx-sv-sec' }, h('h4', null, '变化趋势', h('small', null, '近 ' + arr.length + ' 个月')),
-          self.spark(arr.map(function (r) { return r.sat; }), { color: '#1e6fd9', labels: [arr[0].y + '年' + arr[0].m + '月', '', arr[arr.length - 1].y + '年' + arr[arr.length - 1].m + '月'] })));
+          self.spark(arr.map(function (r) { return r.citySat ?? r.sat; }), { color: '#1e6fd9', labels: [arr[0].y + '年' + arr[0].m + '月', '', arr[arr.length - 1].y + '年' + arr[arr.length - 1].m + '月'] })));
       }
       const bad = list.filter(function (p) { return p.kind === 'bad'; }).slice(0, 3);
       if (bad.length) nodes.push(h('section', { class: 'vx-sv-sec' }, h('h4', null, '市民最常吐槽'), bad.map(function (p) {
@@ -900,7 +909,7 @@
       side.replaceChildren.apply(side, [
         h('label', { class: 'vx-search' }, ic('search', 16), search),
         st.view === 'sat' ? null : h('section', { class: 'vx-card vx-sat ' + sk },
-          h('h4', null, '居民满意度'),
+          h('h4', null, '城市满意度'),
           h('div', { class: 'vx-score' }, h('span', { class: 'vx-face' }, ic(sk, 24)), h('b', null, String(Math.round(sat))), h('span', null, '/ 100' + (sf ? ' · 目标 ' + Math.round(sf.target) : ''))),
           fs.length ? h('div', { class: 'vx-fs' }, fs.map(function (f) { return h('div', { class: 'vx-f ' + (Math.abs(f.v) < 0.05 ? 'zero' : (f.v > 0 ? 'good' : 'bad')) }, h('span', null, clean(f.label)), h('i', null, h('em', { style: { width: (Math.abs(f.v) / fmx * 100).toFixed(0) + '%' } })), h('b', null, (f.v >= 0 ? '+' : '') + U.fmtNum(f.v, 1))); })) : null,
           st.view === 'sat' ? null : h('button', { class: 'vx-more', onclick: function () { setView('sat'); } }, '查看满意度构成', ic('chev', 13))),
@@ -958,7 +967,7 @@
     const score = Voices.satisfaction(g), sat = score.city, sk = sat >= 60 ? 'smile' : (sat >= 40 ? 'meh' : 'frown');
     if (b._sk !== sk) { b._sk = sk; b.className = 'sat-dock ' + sk + (b.classList.contains('hidden') ? ' hidden' : ''); b.querySelector('.sd-face').replaceChildren(ic(sk, 20)); }
     const v = Math.round(sat) + '';
-    b.setAttribute('aria-label', (CM.I18n ? CM.I18n.text('满意度') : '满意度') + ' ' + v + ' · ' + (CM.I18n ? CM.I18n.text('乘客满意度与乘客之声') : '乘客满意度与乘客之声'));
+    b.setAttribute('aria-label', (CM.I18n ? CM.I18n.text('满意度') : '满意度') + ' ' + v + ' · ' + (CM.I18n ? CM.I18n.text('城市满意度与城市圈') : '城市满意度与城市圈'));
     if (b._v !== v) { b._v = v; b.querySelector('.sd-v').textContent = v; }
     if ((!CM.Voices.cache || CM.Voices.cache.g !== g) && !g.jumping && g.model.trafficReady()) { try { CM.Voices.generate(g); } catch (e) { console.error(e); } }
     const C = CM.Voices.cache, unseen =C && C.g === g && (!this.voSeen || this.voSeen.g !== g || this.voSeen.key !== C.key) ? C.list.filter(function (p) { return p.kind === 'bad'; }).length : 0;
