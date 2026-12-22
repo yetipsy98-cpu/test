@@ -88,8 +88,10 @@
   // 金额（当地货币）：10 以上取整，1 以上一位小数，更小的两位小数
   const money = function (v) { const a = Math.abs(v); return (a >= 10 ? String(Math.round(v)) : a >= 1 ? v.toFixed(1) : v.toFixed(2)) + ' ' + CFG.money.unit; };
   const fill = function (t, v) { return t.replace(/\{(\w)\}/g, function (m, k) { return v[k] != null ? v[k] : ''; }); };
-  const Voices = { cache: null };
+  const Voices = { cache: null, satCache: null };
   Voices.satisfaction = function (g) {
+    const key = g.clock.y + ':' + g.clock.m + ':' + g.netVersion + ':' + g.city.version + ':' + g.city.roadVersion + ':' + (g.city.planFacVer || 0) + ':' + (g.busRoutes || []).map(r => [r.id, r.buses, r.interval, r.fare].join(':')).join(',');
+    if (Voices.satCache && Voices.satCache.g === g && Voices.satCache.key === key) return Voices.satCache.value;
     const metro = U.clamp(Number(g?.econ?.sat) || 55, 0, 100), model = g && g.model;
     let road = 68, bus = 52;
     if (model && model.trafficReady && model.trafficReady() && model.road) {
@@ -99,12 +101,12 @@
       const bd = CM.Bus ? CM.Bus.daily(g, model.dayType) : null, routes = bd && bd.routes || [];
       if (routes.length) { const cap = routes.reduce((a, r) => a + r.capacity, 0), riders = routes.reduce((a, r) => a + r.riders, 0), util = riders / Math.max(1, cap); bus = U.clamp(58 + Math.min(18, routes.length * 4) + Math.min(18, util * 18) - Math.max(0, util - 0.88) * 90, 25, 96); }
     }
-    const city = Math.round((metro + bus + road) / 3); return { city: city, metro: Math.round(metro), bus: Math.round(bus), road: Math.round(road) };
+    const city = Math.round((metro + bus + road) / 3), value = { city: city, metro: Math.round(metro), bus: Math.round(bus), road: Math.round(road) }; Voices.satCache = { g: g, key: key, value: value }; return value;
   };
   // 生成本月的反馈（周平均日、工作日早高峰等已发布结果）；kind：bad 吐槽 / good 点赞 / idea 建议
   Voices.generate = function (g) {
     const m = g.model; if (!m.trafficReady() || !m.net) return [];
-    const key = g.ym() + ':' + g.netVersion + ':' + (g.impactReport && g.impactReport.version || 0);
+    const key = g.ym() + ':' + g.netVersion + ':' + g.city.version + ':' + g.city.roadVersion + ':' + (g.city.planFacVer || 0) + ':' + (g.busRoutes || []).map(r => [r.id, r.buses, r.interval, r.fare].join(':')).join(',') + ':' + (g.impactReport && g.impactReport.version || 0);
     if (Voices.cache && Voices.cache.g === g && Voices.cache.key === key) return Voices.cache.list;
     const out = [], C = m.net.C, acc = m.net.acc, ym = g.ym(), sd = m.stDailyWk || m.stDaily;
     used = {}; curY = g.clock.y;
