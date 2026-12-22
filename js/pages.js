@@ -2436,7 +2436,7 @@
     const apply = function () {
       if (same(E.fare)) return;
       const f = cur();
-      const hike = E.setFare(f, g.clock.y, g.clock.m); g.model.fare = E.fare; g.model.wake(2); g.touch();
+      const hike = E.setFare(f, g.clock.y, g.clock.m); g.model.fare = CM.Model.networkFare(g.net, E.fare); g.model.wake(2); g.touch();
       currentFare = E.fare;
       g.invalidatePrediction('票价已修改，建设预测需要按新票价重新计算');
       g.logEvent({ tag: '经营', title: '调整票价', desc: UI.fareText(f, true) });
