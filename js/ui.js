@@ -1418,7 +1418,7 @@
     const colorLine = T.chain && net.lines[T.lineChoice];
     const lineColor = colorLine ? colorLine.color : T.nextLineColor(true);
     const nMulti = this.multi ? this.multi.stations.size + this.multi.segs.size : 0;
-    const key = [T.tool, gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
+    const key = [T.tool, gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.zoneDistrictId, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
     if (key === this._toKey && !el.classList.contains('hidden')) return;
     const sameStep = el.dataset.tool === T.tool && el.dataset.chain === String(T.chain || '');
     const scrollTop = sameStep && !el.classList.contains('hidden') ? el.scrollTop : 0;
@@ -1517,10 +1517,29 @@
         [CM.LU.MIX, '混合功能', '住宅与就业混合发展'],
         [CM.LU.PARK, '公园绿地', '设为不可开发的公共绿地']
       ];
-      el.append(hint('map', '选用地类型和笔刷大小，地图上会显示规划范围；点击后按范围设定用地。', '选择用地和范围，再点地图规划'),
+      const demand = g.city.planDemand(g.clock.y), districts = g.city.planDistricts || [];
+      const activeDistrict = districts.find(function (d) { return d.id === T.zoneDistrictId; });
+      const nameInput = h('input', { type: 'text', value: T.zoneName || '', maxlength: 24, placeholder: '输入新区名称', 'aria-label': '新区名称',
+        style: { minWidth: '130px', flex: '1', padding: '7px 10px', border: '1px solid rgba(60,90,120,.22)', borderRadius: '9px', background: 'rgba(255,255,255,.82)' },
+        oninput: function (e) { T.zoneName = e.target.value; } });
+      const districtSelect = h('select', { value: String(T.zoneDistrictId || 0), 'aria-label': '选择规划新区',
+        style: { maxWidth: '180px', padding: '7px 8px', border: '1px solid rgba(60,90,120,.22)', borderRadius: '9px', background: 'rgba(255,255,255,.82)' },
+        onchange: function (e) { T.zoneDistrictId = Number(e.target.value) || 0; self.renderToolOpts(); } },
+        h('option', { value: '0' }, '不指定新区'),
+        districts.map(function (d) { return h('option', { value: String(d.id) }, d.name); }));
+      el.append(hint('map', '选用地类型并给新区命名；点击地图按笔刷规划。接通道路后，人口和岗位需求会推动新区逐步建成。', '选择用地和新区，再点地图规划'),
         grp('用地', segc(T.zoneType, choices.map(function (o) { return [o[0], o[1], o[2]]; }), function (v) { T.zoneType = v; })),
         grp('笔刷范围', segc(T.zoneBrush, [[1, '1 格'], [3, '3×3 格'], [5, '5×5 格']], function (v) { T.zoneBrush = v; })),
-        h('div', { class: 'note' }, '规划会改变地块未来的人口与岗位结构，不会瞬间生成建筑。'));
+        h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '6px' } }, nameInput,
+          h('button', { class: 'btn sm primary', onclick: function () {
+            const created = g.city.createPlanDistrict(T.zoneName, T.zoneType);
+            if (!created.ok) { self.toast(created.reason, 'info'); return; }
+            T.zoneDistrictId = created.id; self.renderToolOpts(); self.toast('新区「' + created.name + '」已建立；接下来在地图上规划地块', 'good');
+          } }, '创建新区')),
+        h('div', { class: 'row wrap', style: { gap: '6px' } }, districtSelect,
+          h('span', { class: 'tiny muted' }, activeDistrict ? '当前：' + activeDistrict.name : '新规划不归入命名新区')),
+        h('div', { class: 'note' }, '城市需求：住宅 ' + U.fmtNum(demand.people, 0) + ' 人 · 商业 ' + U.fmtNum(demand.commercial, 0) + ' 岗 · 工业 ' + U.fmtNum(demand.industrial, 0) + ' 岗'),
+        h('div', { class: 'note' }, '有需求且地块接通道路时才会逐步建成；需求为 0 时，规划只保留用地与新区名称，不会凭空盖楼。'));
     } else if (T.tool === 'line') {
       if (!T.chain || !net.stations[T.chain]) el.appendChild(hint('route', '点击空地开始新线路 · 点击线路端点继续延长', '点空地起线，点端点延长，长按拖出站台'));
       else {
