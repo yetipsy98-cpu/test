@@ -147,7 +147,7 @@ function solveTraffic() {
     while (prev[node] >= 0 && hops++ < W + H) { traffic[node] += carDemand; totalFlow += carDemand; node = prev[node]; }
   }
   state.share = commute > 0 ? Math.min(0.65, state.ridership / commute) : 0;
-  state.congestion = Math.min(1, totalFlow / Math.max(1, roads.reduce((a, v) => a + v, 0) * 70));
+  state.congestion = Math.min(1, totalFlow / Math.max(1, roads.reduce((a, v) => a + v, 0) * 200));
   state.lastSolveMs = performance.now() - start; state.solves++; state.solverSources = jobSources; state.commute = commute;
   state.trafficDirty = false;
   return state.lastSolveMs;
