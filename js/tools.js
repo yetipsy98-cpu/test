@@ -1986,7 +1986,7 @@
     if (!g || !g.city || !Array.isArray(stops) || stops.length < 2) return null;
     const city = planningCity(g); if (!city.car) { city.updateStreets(); city.buildGraphs(); } if (!city.car) return null;
     const nodes = stops.map(p => nearestNode(city, p[0], p[1])); if (nodes.some(n => n < 0)) return null;
-    const pts = []; for (let k = 0; k < nodes.length; k++) { const part = pathBetween(city, nodes[k], k + 1 < nodes.length ? nodes[k + 1] : (closeLoop === false ? -1 : nodes[0])); if (!part) { if (closeLoop === false && k + 1 === nodes.length) continue; return null; } for (const p of part) if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.002) pts.push(p); }
+    const pts = [], segmentCount = closeLoop === false ? nodes.length - 1 : nodes.length; for (let k = 0; k < segmentCount; k++) { const part = pathBetween(city, nodes[k], nodes[(k + 1) % nodes.length]); if (!part) return null; for (const p of part) if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.002) pts.push(p); }
     return pts.length >= 2 ? pts : null;
   };
   Bus.make = function (g, points, buses, interval, fare, stageOnly, busType, depotType, terminalType, stopFlags) {
