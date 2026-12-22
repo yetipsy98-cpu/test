@@ -1417,7 +1417,7 @@
     const colorLine = T.chain && net.lines[T.lineChoice];
     const lineColor = colorLine ? colorLine.color : T.nextLineColor(true);
     const nMulti = this.multi ? this.multi.stations.size + this.multi.segs.size : 0;
-    const key = [T.tool, T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.roadClass, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busDraft.length, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
+    const key = [T.tool, T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busDraft.length, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
     if (key === this._toKey && !el.classList.contains('hidden')) return;
     const sameStep = el.dataset.tool === T.tool && el.dataset.chain === String(T.chain || '');
     const scrollTop = sameStep && !el.classList.contains('hidden') ? el.scrollTop : 0;
@@ -1510,8 +1510,10 @@
         [CM.LU.MIX, '混合功能', '住宅与就业混合发展'],
         [CM.LU.PARK, '公园绿地', '设为不可开发的公共绿地']
       ];
-      el.append(hint('map', '选择一种用地，再点击地图格；人口与岗位会按规划逐月发展。', '选用地类型，再点击要规划的地块'),
-        grp('用地', segc(T.zoneType, choices.map(function (o) { return [o[0], o[1], o[2]]; }), function (v) { T.zoneType = v; })));
+      el.append(hint('map', '选用地类型和笔刷大小，地图上会显示规划范围；点击后按范围设定用地。', '选择用地和范围，再点地图规划'),
+        grp('用地', segc(T.zoneType, choices.map(function (o) { return [o[0], o[1], o[2]]; }), function (v) { T.zoneType = v; })),
+        grp('笔刷范围', segc(T.zoneBrush, [[1, '1 格'], [3, '3×3 格'], [5, '5×5 格']], function (v) { T.zoneBrush = v; })),
+        h('div', { class: 'note' }, '规划会改变地块未来的人口与岗位结构，不会瞬间生成建筑。'));
     } else if (T.tool === 'line') {
       if (!T.chain || !net.stations[T.chain]) el.appendChild(hint('route', '点击空地开始新线路 · 点击线路端点继续延长', '点空地起线，点端点延长，长按拖出站台'));
       else {
