@@ -1039,6 +1039,7 @@
       }
       case 'demolish': {
         const net = this.net();
+        if (g.emptySandbox && !st && !seg) { const road = g.city.pickSandboxRoad(w.x, w.y); if (road >= 0) { const result = g.city.removeSandboxRoad(road); if (result.ok) { g._graphsDirty = true; g.touch(); sfx('place'); ui.renderToolOpts(); ui.toast('玩家道路已拆除', 'good'); } break; } }
         // 已有多选：点击已选对象拆除全部，点击别处只取消多选，不会误拆
         if (ui.multi) { if (multiKey) break; if ((st && ui.multi.stations.has(st)) || (seg && ui.multi.segs.has(seg))) ui.demolishMulti(); else ui.clearMulti(); break; }
         if (multiKey) break;
