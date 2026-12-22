@@ -101,7 +101,7 @@
   }
   // 独立空白建城沙盒：复用广州的自然地形与水系，但不预置市区、人口、道路、铁路、地标或公交。
   // 玩家先铺道路并划分用地，人口与岗位按 sandbox 专用增长曲线逐月进入可达地块。
-  const sandboxGeo = Object.assign({}, MAPS.gz.geo, { file: null, roads: [], streets: [], rail: [], places: [], names: [], admin: [], count: {} });
+  const sandboxGeo = Object.assign({}, MAPS.gz.geo, { file: null, roads: [], streets: '', rail: [], places: [], names: [], admin: [], count: {} });
   const sandboxData = Object.assign({}, MAPS.gz.data, {
     city: '空白城市', regions: [], defaultRegion: { id: 'sandbox', name: '可规划用地', plan: 'res', open: 2026 },
     centers: [], landmarks: [], events: [], roads: [], stations: [], journeys: [], history: [], places: [],
