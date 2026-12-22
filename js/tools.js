@@ -187,7 +187,7 @@
     cam.tyaw = cam.yaw; cam.tpitch = cam.pitch;
   };
   function movedEnough(p, e) {
-    return Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > (e.pointerType === 'touch' ? 10 : 4);
+    return Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > (e.pointerType === 'touch' ? 10 : 8);
   }
   Tools.prototype.onDown = function (e) {
     const g = this.game(); if (!g || this.ui.blocking()) return;
@@ -1609,6 +1609,7 @@
     this.tagPrev = this.tagRect; this.tagRect = null;
     const g = this.game(); if (!g) return;
     const net = this.net();
+    const drawRoad = (road, color, width, dash, piers) => drawSandboxRoadStroke(ctx, R, g.city, road, color, width, dash, piers);
     if (this.tool === 'measure') this.drawMeasure(ctx, R);
     const cur = this.cursor;
     this.drawLockHover(ctx, R, performance.now());
@@ -1993,6 +1994,35 @@
       if (best) return best;
     }
     return p;
+  }
+  function sandboxRoadHeight(road, t) {
+    if (road.level !== 'bridge') return road.level === 'elevated' ? 0.12 : road.level === 'underground' ? -0.04 : 0;
+    const len = Math.hypot(road.b[0] - road.a[0], road.b[1] - road.a[1]), ramp = road.bridgeRamp || 2.5, rise = road.bridgeRise || 0.06, d = len * t;
+    return Math.max(0, Math.min(rise, d / ramp * rise, (len - d) / ramp * rise));
+  }
+  function drawSandboxRoadStroke(ctx, R, city, road, color, width, dash, piers) {
+    const len = Math.hypot(road.b[0] - road.a[0], road.b[1] - road.a[1]), steps = Math.max(2, Math.ceil(len * 3)), pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, x = road.a[0] + (road.b[0] - road.a[0]) * t, y = road.a[1] + (road.b[1] - road.a[1]) * t;
+      pts.push(R.P(x, y, sandboxRoadHeight(road, t)));
+    }
+    if (road.level === 'bridge' && piers) {
+      ctx.save(); ctx.strokeStyle = 'rgba(55,66,75,.9)'; ctx.lineWidth = 2;
+      let last = -2;
+      for (let i = 1; i < steps; i++) {
+        if (i - last < Math.max(2, Math.round(steps / Math.max(2, len / 1.5)))) continue;
+        const t = i / steps, x = road.a[0] + (road.b[0] - road.a[0]) * t, y = road.a[1] + (road.b[1] - road.a[1]) * t, cell = city.cellAt(x, y);
+        if (cell < 0 || (city.landFrac[cell] >= 0.5 && city.lu[cell] !== CM.LU.WATER)) continue;
+        const a = pts[i], ground = R.P(x, y, 0), dx = road.b[0] - road.a[0], dy = road.b[1] - road.a[1], n = Math.hypot(dx, dy) || 1, px = -dy / n * 5, py = dx / n * 5;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(ground.x, ground.y); ctx.moveTo(a.x - px, a.y - py); ctx.lineTo(a.x + px, a.y + py); ctx.stroke();
+        last = i;
+      }
+      ctx.restore();
+    }
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = width + 4; ctx.setLineDash([]); ctx.stroke();
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.stroke(); ctx.restore();
   }
   function pathBetween(city, start, goal) {
     const G = city.car, N = G.nN;
