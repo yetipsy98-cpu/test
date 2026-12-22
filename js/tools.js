@@ -1646,21 +1646,14 @@
     }
     // 自建道路在主地图绘制层之外再画一遍，避免地面分层/后台缓存导致“修成了但看不见”。
     if (g.emptySandbox && g.city.sandboxRoads && g.city.sandboxRoads.length) for (const road of g.city.sandboxRoads) {
-      const zh = road.level === 'elevated' ? 0.12 : road.level === 'underground' ? -0.04 : 0, a = R.P(road.a[0], road.a[1], zh), b = R.P(road.b[0], road.b[1], zh);
-      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = 8; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = road.level === 'elevated' ? '#b66a20' : road.level === 'underground' ? '#7254a2' : road.toll > 0 ? '#b7791f' : '#46515d'; ctx.lineWidth = 5; if (road.level === 'underground') ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
-      ctx.restore();
+      const color = road.level === 'bridge' ? '#188b8b' : road.level === 'elevated' ? '#b66a20' : road.level === 'underground' ? '#7254a2' : road.toll > 0 ? '#b7791f' : '#46515d';
+      drawRoad(road, color, 5, road.level === 'underground' ? [5, 4] : [], true);
     }
         // 待确认的道路草案也要在地图上可见，使用虚线与亮色区分已建道路，避免“草案里有、地图上没有”。
     if (g.emptySandbox && g.draft) for (const road of (g.draft.roads || []).slice(g.draft.roadBaseCount || 0)) {
-      const zh = road.level === 'elevated' ? 0.12 : road.level === 'underground' ? -0.04 : 0, a = R.P(road.a[0], road.a[1], zh), b = R.P(road.b[0], road.b[1], zh);
-      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 10; ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = road.level === 'elevated' ? '#e4872c' : road.level === 'underground' ? '#8b6fc2' : '#20a4d8'; ctx.lineWidth = 6; ctx.setLineDash(road.level === 'underground' ? [4, 5] : [10, 6]); ctx.lineDashOffset = -R.time * 18; ctx.stroke();
-      ctx.setLineDash([]); ctx.fillStyle = '#fff'; ctx.strokeStyle = road.level === 'elevated' ? '#b66a20' : road.level === 'underground' ? '#7254a2' : '#1683b8'; ctx.lineWidth = 2;
-      for (const p of [a, b]) { ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-      ctx.restore();
+      const color = road.level === 'bridge' ? '#22b8a8' : road.level === 'elevated' ? '#e4872c' : road.level === 'underground' ? '#8b6fc2' : '#20a4d8';
+      drawRoad(road, color, 6, road.level === 'underground' ? [4, 5] : [10, 6], true);
+      for (const p0 of [road.a, road.b]) { const p = R.P(p0[0], p0[1], sandboxRoadHeight(road, p0 === road.a ? 0 : 1)); ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); }
     }
     // 玩家交通信号灯在所有地图图层中保持可见。
     if (g.city.sandboxSignals && g.city.sandboxSignals.length) for (const p0 of g.city.sandboxSignals) { const p = R.P(p0[0], p0[1], 0); ctx.save(); ctx.fillStyle = '#e11d48'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
@@ -1695,13 +1688,8 @@
       const planned = g.draft.roads.slice(g.draft.roadBaseCount || 0);
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       for (const road of planned) {
-        const zh = road.level === 'elevated' ? 0.12 : road.level === 'underground' ? -0.04 : 0;
-        const a = R.P(road.a[0], road.a[1], zh), b = R.P(road.b[0], road.b[1], zh);
         const colors = ['#596579', '#657b96', '#d18b24', '#3c76d2', '#6655a8'];
-        ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = Math.max(10, Math.min(18, R.z * 0.58));
-        ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        ctx.strokeStyle = colors[road.cls] || colors[2]; ctx.lineWidth = Math.max(5, Math.min(12, R.z * 0.4));
-        ctx.setLineDash([12, 7]); ctx.lineDashOffset = -R.time * 18; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        drawRoad(road, road.level === 'bridge' ? '#22b8a8' : colors[road.cls] || colors[2], Math.max(5, Math.min(12, R.z * 0.4)), [12, 7], true);
       }
       ctx.setLineDash([]); ctx.restore();
     }
