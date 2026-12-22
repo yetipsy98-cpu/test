@@ -1609,7 +1609,7 @@
     this.tagPrev = this.tagRect; this.tagRect = null;
     const g = this.game(); if (!g) return;
     const net = this.net();
-    const drawRoad = (road, color, width, dash, piers) => CM.Tools.drawSandboxRoadStroke(ctx, R, g.city, road, color, width, dash, piers);
+    const drawRoad = (road, color, width, dash, piers) => CM.drawSandboxRoadStroke(ctx, R, g.city, road, color, width, dash, piers);
     if (this.tool === 'measure') this.drawMeasure(ctx, R);
     const cur = this.cursor;
     this.drawLockHover(ctx, R, performance.now());
@@ -2010,7 +2010,7 @@
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.stroke(); ctx.restore();
   }
   // Expose renderer helper explicitly so overlay callbacks remain stable across fallback/recovery paths.
-  Tools.drawSandboxRoadStroke = drawSandboxRoadStroke;
+  CM.drawSandboxRoadStroke = drawSandboxRoadStroke;
   function pathBetween(city, start, goal) {
     const G = city.car, N = G.nN;
     if (!G || start < 0 || goal < 0) return null;
