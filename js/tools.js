@@ -940,8 +940,8 @@
       case 'bus': {
         if (!g.econ.isFree()) { ui.toast('公交自由建造目前只在沙盒模式开放', 'info'); break; }
         const c = g.city.cellAt(w.x, w.y);
-        const L = R.pickRoad(sx, sy, w, touch);
-        if (!L && (c < 0 || g.city.street[c] !== 1)) { ui.toast('公交站点要放在现有道路附近；可先修路', 'info'); break; }
+        const L = R.pickRoad(sx, sy, w, touch), plannedRoad = g.draft && (g.draft.roads || []).slice(g.draft.roadBaseCount || 0).some(function (road) { return U.distToSeg(w.x, w.y, road.a[0], road.a[1], road.b[0], road.b[1]) <= 0.48; });
+        if (!L && !plannedRoad && (c < 0 || g.city.street[c] !== 1)) { ui.toast('公交站点要放在已建或草案道路附近；可先把道路加入建设草案', 'info'); break; }
         this.busDraft.push([w.x, w.y]); this.busPreview = CM.Bus.preview(g, this.busDraft); ui.renderToolOpts(); sfx('soft'); ui.toast('已设置公交第 ' + this.busDraft.length + ' 站', 'good');
         break;
       }
@@ -1903,6 +1903,27 @@
   const Bus = {};
   CM.Bus = Bus;
 
+  let sandboxPlanCache = new WeakMap();
+  function planningCity(g) {
+    const city = g && g.city, draft = g && g.draft;
+    if (!city || !draft) return city;
+    const roads = (draft.roads || []).slice(draft.roadBaseCount || 0);
+    if (!roads.length) return city;
+    const cached = sandboxPlanCache.get(g);
+    if (cached && cached.city === city && cached.ver === draft.ver) return cached.view;
+    // 只在副本上应用草案道路并建图，草案预览不会提前改写正式城市或交通状态。
+    const view = Object.create(Object.getPrototypeOf(city));
+    for (const key of Object.keys(city)) {
+      const value = city[key];
+      view[key] = ArrayBuffer.isView(value) ? value.slice() : value;
+    }
+    view.sandboxRoads = (city.sandboxRoads || []).map(function (r) { return Object.assign({}, r, { a: r.a.slice(), b: r.b.slice(), cells: r.cells ? r.cells.slice() : undefined }); });
+    view.sandboxRoadStreetBase = Object.assign(Object.create(null), city.sandboxRoadStreetBase || {});
+    for (const road of roads) view.addSandboxRoad(road.a, road.b, road.cls, road.toll);
+    view.updateStreets(); view.buildGraphs();
+    sandboxPlanCache.set(g, { city: city, ver: draft.ver, view: view });
+    return view;
+  }
   function nearestNode(city, x, y) {
     const road = city.car, pts = city.vx;
     let best = -1, bd = 2.25;
@@ -1945,13 +1966,13 @@
   }
   Bus.preview = function (g, stops) {
     if (!g || !g.city || !Array.isArray(stops) || stops.length < 2) return null;
-    const city = g.city; if (!city.car) { city.updateStreets(); city.buildGraphs(); } if (!city.car) return null;
+    const city = planningCity(g); if (!city.car) { city.updateStreets(); city.buildGraphs(); } if (!city.car) return null;
     const nodes = stops.map(p => nearestNode(city, p[0], p[1])); if (nodes.some(n => n < 0)) return null;
     const pts = []; for (let k = 0; k < nodes.length; k++) { const part = pathBetween(city, nodes[k], nodes[(k + 1) % nodes.length]); if (!part) return null; for (const p of part) if (!pts.length || Math.hypot(p[0] - pts[pts.length - 1][0], p[1] - pts[pts.length - 1][1]) > 0.002) pts.push(p); }
     return pts.length >= 2 ? pts : null;
   };
   Bus.make = function (g, stops, buses, interval, fare) {
-    const city = g.city;
+    const city = planningCity(g);
     if (!g.econ.isFree()) return { error: '公交自由建造目前只在沙盒模式开放' };
     if (stops.length < 2) return { error: '至少需要两个站点，并确保站点接入道路' };
     const pts = Bus.preview(g, stops);
