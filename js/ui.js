@@ -1496,10 +1496,10 @@
         }));
     } else if (T.tool === 'road') {
       const transportEstimate = g.draft ? g.draftEval().transportCost || 0 : 0;
-      el.append(hint('car', T.roadStart ? '已选起点；移动鼠标看预览，再点下一个转弯/路口。连续点可接着修，按“结束道路”完成。' : '点道路起点，再点转弯/路口逐段连接；已建道路附近会自动吸附。'),
+      el.append(hint('car', T.roadStart ? '起点已标出：再点终点加入草案；继续点可逐段延伸，按“结束道路”收尾。' : '先选道路层级，再点陆地起点与终点；普通路不能跨水，桥梁自动抬升桥面并校验两岸缓坡。'),
         grp('道路等级', segc(T.roadClass, [[1, '支路', '通行能力较低'], [2, '次干道', '城市普通道路'], [3, '主干道', '通行能力较高'], [4, '快速路', '快速道路等级']], function (v) { T.roadClass = v; })),
-        grp('道路层级', segc(T.roadLevel, [['surface', '地面'], ['underground', '地下'], ['elevated', '高架']], function (v) { T.roadLevel = v; })),
-        h('div', { class: 'note' }, '道路默认免费。需要收费时，先修建“道路收费站”，再选中收费站设置每次通行费。'),
+        grp('道路层级', segc(T.roadLevel, [['surface', '地面'], ['underground', '地下'], ['bridge', '桥梁', '跨水路段：自动抬升桥面、生成桥墩，并校验两岸缓坡'], ['elevated', '高架']], function (v) { T.roadLevel = v; })),
+        h('div', { class: 'note' }, '道路通行默认免费，修建仍需施工费；桥梁需跨水，两端各预留至少 2.5 格缓坡，桥墩自动布置。收费时另建收费站。'),
         h('div', { class: 'note' }, '交通草案施工估价：' + U.fmtMoney(transportEstimate) + ' · 确认建设时扣款；道路本身免费，收费需另建收费站。'),
         h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '8px' } }, h('button', { class: 'btn sm ghost', onclick: function () { T.roadStart = null; self.renderToolOpts(); self.toast('当前道路已结束', 'info'); } }, '结束道路'), h('button', { class: 'btn sm ghost', onclick: function () { T.roadStart = null; self.renderToolOpts(); self.toast('起点已取消', 'info'); } }, '取消起点')));
     } else if (T.tool === 'facility') {
