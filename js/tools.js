@@ -9,7 +9,7 @@
     this.R = R; this.ui = ui;
     this.tool = 'select';
     this.zoneType = CM.LU.RES; this.zoneBrush = 1;
-    this.roadClass = 2; this.roadToll = 0; this.roadLevel = 'surface'; this.roadStart = null; this.facilityType = 'hosp'; this.zoneName = '新区'; this.zoneDistrictId = 0; this.linePurpose = 'service'; this.busDraft = []; this.busStopFlags = []; this.busPointMode = 'stop'; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2; this.busType = 'standard'; this.busDepot = 'local'; this.busTerminal = 'local';
+    this.roadClass = 2; this.roadToll = 0; this.roadLevel = 'surface'; this.roadStart = null; this.roadBends = []; this.facilityType = 'hosp'; this.zoneName = '新区'; this.zoneDistrictId = 0; this.linePurpose = 'service'; this.busDraft = []; this.busStopFlags = []; this.busPointMode = 'stop'; this.busPreview = null; this.busBuses = 4; this.busInterval = 10; this.busFare = 2; this.busType = 'standard'; this.busDepot = 'local'; this.busTerminal = 'local';
     this.buildType = 'underground'; this.stationSize = 'M'; this.platLen = 'M'; this.platForm = null;
     this.stationMode = 'station'; this.linkFrom = null; this.linkWidth = 'std';   // 建站工具：建车站或修换乘通道（v3.7）
     this.lineChoice = 'new';
@@ -32,7 +32,7 @@
     this.tool = t;
     this.pointMode = '';
     this.chain = null; this.bends = []; this.drag = null; this.hint = null; this.hover = null; this.lineLock = false; this.snapPt = null; this.lastSeg = null; this.meas = { pts: [], done: false };
-    this.linkFrom = null; this.platDir = null; this.roadStart = null; if (t !== 'bus') { this.busDraft = []; this.busStopFlags = []; this.busPreview = null; } if (t !== 'station') this.stationMode = 'station';
+    this.linkFrom = null; this.platDir = null; this.roadStart = null; this.roadBends = []; if (t !== 'bus') { this.busDraft = []; this.busStopFlags = []; this.busPreview = null; } if (t !== 'station') this.stationMode = 'station';
     this.ui.setTooltip(null);
     this.ui.onToolChange(t);
   };
@@ -175,6 +175,7 @@
     p.extending = this.tool === 'line' && this.chain === p.extend.station;
   };
   Tools.prototype.pointInput = function (e) {
+    if (this.tool === 'road') return e.shiftKey ? 'bend' : '';
     if (this.tool !== 'line') return '';
     if (e.ctrlKey || e.metaKey || e.altKey) return 'virtual';
     if (e.shiftKey) return 'bend';
@@ -957,14 +958,26 @@
       case 'road': {
         if (!g.econ.isFree()) { ui.toast('道路自由建造目前只在沙盒模式开放', 'info'); break; }
         const c = g.city.cellAt(w.x, w.y); let p = [w.x, w.y];
-        if (c < 0 || g.city.landFrac[c] < 0.5 || g.city.lu[c] === CM.LU.WATER) { ui.toast('道路必须建在陆地上', 'info'); break; }
+        if (c < 0 || g.city.landFrac[c] < 0.5 || g.city.lu[c] === CM.LU.WATER) { ui.toast('道路的控制点要放在陆地上', 'info'); break; }
         p = snapRoadPoint(g, p);
-        if (!this.roadStart) { this.roadStart = p; ui.renderToolOpts(); ui.toast('起点已选，再点终点修路', 'info'); break; }
-        const result = g.stageSandboxRoad(this.roadStart, p, this.roadClass, this.roadToll, this.roadLevel);
-        if (result.error) { ui.toast(result.error, 'info'); ui.renderToolOpts(); break; }
-        this.roadStart = p;
+        if (bend) {
+          if (!this.roadStart) { this.roadStart = p; this.roadBends = []; ui.renderToolOpts(); ui.toast('起点已选；按住 Shift 点击添加转弯点', 'info'); break; }
+          const last = this.roadBends[this.roadBends.length - 1] || this.roadStart;
+          if (U.dist(last[0], last[1], p[0], p[1]) < 0.25) break;
+          this.roadBends.push(p); ui.renderToolOpts(); sfx('soft'); ui.toast('已添加第 ' + this.roadBends.length + ' 个转弯点；普通点击终点完成圆滑道路', 'good'); break;
+        }
+        if (!this.roadStart) { this.roadStart = p; this.roadBends = []; ui.renderToolOpts(); ui.toast('起点已选；Shift + 点击加转弯点，普通点击终点', 'info'); break; }
+        const points = [this.roadStart, ...this.roadBends, p];
+        const parts = roadCurveSegments(g, points, this.roadLevel);
+        const invalid = parts.find(part => !g.city.validateSandboxRoad(part[0], part[1], effectiveRoadLevel(g, part[0], part[1], this.roadLevel)).ok);
+        if (invalid) { ui.toast(g.city.validateSandboxRoad(invalid[0], invalid[1], effectiveRoadLevel(g, invalid[0], invalid[1], this.roadLevel)).reason, 'info'); ui.renderToolOpts(); break; }
+        for (const part of parts) {
+          const result = g.stageSandboxRoad(part[0], part[1], this.roadClass, this.roadToll, effectiveRoadLevel(g, part[0], part[1], this.roadLevel));
+          if (result.error) { ui.toast(result.error, 'info'); ui.renderToolOpts(); break; }
+        }
+        this.roadStart = p; this.roadBends = [];
         sfx('place'); ui.renderToolOpts(); ui.renderDraftbar();
-        ui.toast('本段已加入草案，可继续接路或确认建设', 'good');
+        ui.toast(parts.length > 1 ? '圆滑道路已加入草案，可继续接路或确认建设' : '道路已加入草案，可继续接路或确认建设', 'good');
         break;
       }
       case 'signal': {
@@ -1702,16 +1715,21 @@
       ctx.restore();
     }
     if (this.tool === 'road' && cur && !this.cursorOut) {
-      const end = snapRoadPoint(g, [cur.x, cur.y]);
-      const start = this.roadStart;
-      const road = { a: start || end, b: end, level: g.city.roadDesignLevel(start,end,this.roadLevel), cls: this.roadClass };
-      const tip = R.P(end[0], end[1], sandboxRoadHeight(road, 1));
-      if (start) {
+      const end = snapRoadPoint(g, [cur.x, cur.y]), start = this.roadStart;
+      const points = start ? [start, ...this.roadBends, end] : [end];
+      const parts = start ? roadCurveSegments(g, points, this.roadLevel) : [];
+      let km = 0, bridge = false, cost = 0;
+      for (const part of parts) {
+        const level = effectiveRoadLevel(g, part[0], part[1], this.roadLevel), road = { a: part[0], b: part[1], level, cls: this.roadClass };
         drawRoad(road, '#168bb7', 5, [9, 6], true);
-        const origin = R.P(start[0], start[1], sandboxRoadHeight(road, 0));
-        const km = Math.hypot(start[0] - end[0], start[1] - end[1]) * CFG.CELL_M / 1000;
-        tag(ctx, (origin.x + tip.x) / 2, (origin.y + tip.y) / 2 - 16,
-          (road.level==='bridge'?'桥梁 · ':'') + U.fmtKm(km * 1000) + ' · ' + U.fmtMoney(g.roadEstimate(km, road.cls, road.level)), '#235268');
+        const length = U.dist(part[0][0], part[0][1], part[1][0], part[1][1]) * CFG.CELL_M / 1000;
+        km += length; cost += g.roadEstimate(length, road.cls, level); bridge ||= level === 'bridge';
+      }
+      const tip = R.P(end[0], end[1], 0);
+      if (start) {
+        tag(ctx, (R.P(start[0], start[1], 0).x + tip.x) / 2, (R.P(start[0], start[1], 0).y + tip.y) / 2 - 16,
+          (bridge ? '含桥梁 · ' : '') + U.fmtKm(km * 1000) + ' · ' + U.fmtMoney(cost), '#235268');
+        for (const bend of this.roadBends) { const q = R.P(bend[0], bend[1], 0); ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#168bb7'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); }
       }
       ctx.save(); ctx.beginPath(); ctx.arc(tip.x, tip.y, 5, 0, 2 * Math.PI);
       ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#168bb7'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
@@ -1964,6 +1982,27 @@
       if (d < bd) { bd = d; best = n; }
     }
     return best;
+  }
+  function effectiveRoadLevel(g,a,b,requested) {
+    const auto=g.city.roadDesignLevel(a,b,'surface');
+    if(requested==='bridge') return auto==='bridge'?'bridge':'surface';
+    return requested==='surface'?auto:requested;
+  }
+  function roadCurveSegments(g,points,requested) {
+    const out=[];
+    for(let i=0;i<points.length-1;i++) {
+      const a=points[i],b=points[i+1],level=effectiveRoadLevel(g,a,b,requested);
+      if(points.length<3 || requested!=='surface' || level!=='surface') {out.push([a,b]);continue;}
+      const p0=points[Math.max(0,i-1)],p3=points[Math.min(points.length-1,i+2)];
+      const length=U.dist(a[0],a[1],b[0],b[1]),steps=Math.max(2,Math.ceil(length*2.5));
+      let prev=a;
+      for(let k=1;k<=steps;k++) {
+        const t=k/steps,t2=t*t,t3=t2*t;
+        const q=[0,1].map(axis=>0.5*((2*a[axis])+(-p0[axis]+b[axis])*t+(2*p0[axis]-5*a[axis]+4*b[axis]-p3[axis])*t2+(-p0[axis]+3*a[axis]-3*b[axis]+p3[axis])*t3));
+        out.push([prev,q]);prev=q;
+      }
+    }
+    return out;
   }
   function snapRoadPoint(g, p) {
     // The car graph uses grid vertices; clicks and previews must pick the same junction.
