@@ -539,7 +539,7 @@
     }
     const toll = this.city && this.city.tollDaily ? this.city.tollDaily(this.model) : 0;
     if (toll > 0) this.econ.income('roadToll', toll / 10000);
-    if(this.emptySandbox) this.city.updatePlots(this.clock,true);
+    if(this.emptySandbox) this.city.updatePlots(this,this.clock,true);
     this.clock.d++;
     this.rev++;
     if (this.clock.d > U.daysInMonth(this.clock.y, this.clock.m)) {
@@ -693,7 +693,7 @@
     const bgChanged = !!(CM.BgNet && CM.BgNet.lines() && CM.BgNet.keyAt(yr) !== CM.BgNet.keyAt(model.year));
     // 长跳（半年以上）时新城区只随节奏刷新，不再单独触发求解（v2.9 性能：后期大城市几乎每月都有成片新城区）
     const longJump = this.jumping && this.jumping.months >= 6;
-    const bigChange = roadsChanged || regionOpened || bgChanged || (!longJump && gr.newUrban >= Math.max(32, Math.ceil(city.N * .005)));
+    const bigChange = roadsChanged || regionOpened || bgChanged || this._plotsChanged || (!longJump && gr.newUrban >= Math.max(32, Math.ceil(city.N * .005)));
     // 快进仍逐日结算。连续的小幅客流刷新可以合并，重要变化和任务到期月保留完整求解。
     const jump = this.jumping?.months >= 3 ? this.jumping : null, ym = this.ym();
     const structural = roadsChanged || regionOpened || bgChanged;
@@ -721,7 +721,7 @@
       this._compKey = compKey;
       yield;
       yield* model.refreshCityGen(C);
-      this.compiled = C;
+      this.compiled = C; this._plotsChanged = false;
       // Small monthly growth uses one warm-start round; topology/facility changes get four.
       const majorTrafficChange = bigChange || model.fn.key !== oldFacKey;
       // 跳月 / 跳年时只算两轮，下一次刷新接着收敛（v2.6）；结束后实时求解继续补足
