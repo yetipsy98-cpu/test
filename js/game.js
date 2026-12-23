@@ -1442,6 +1442,7 @@
       corp: this.corp || undefined,   // 地铁公司的政府合同：招标、履约中与已结束的合同、履约信誉（v2.5）
       fleet: this.fleet || undefined,
       sandboxFunds: this.emptySandbox ? this.sandboxFunds : undefined,
+      sandboxFinance: this.emptySandbox ? 1 : undefined,
       busRoutes: this.busRoutes || undefined,   // 车队：列车（车型、编组、购置年月与价格、配属线路与交路）与各线运营模式（v2.5）
       opsNote: this.opsNote || undefined,   // 地铁芯的过载提醒：持续月数与静默期（v2.5）
       events: this.events.slice(-300),
@@ -1502,7 +1503,7 @@
       dateLegacyLinks(s);
       g.net = s.net;
       if (g.emptySandbox) g.sandboxFunds = Number.isFinite(s.sandboxFunds) ? Math.max(0, s.sandboxFunds) : (CFG.economy.startFunds || 300000);
-      if (g.emptySandbox && g.econ) { g.econ.funds = g.sandboxFunds; if (g.econ.cur) { g.econ.cur.start = g.sandboxFunds; g.econ.cur.end = g.sandboxFunds; } }
+      if (g.emptySandbox && g.econ) { g.econ.funds = g.sandboxFunds; if (s.sandboxFinance !== 1 && g.econ.cur) { g.econ.cur.start = g.sandboxFunds; g.econ.cur.end = g.sandboxFunds; } }
       g.busRoutes = Array.isArray(s.busRoutes) ? s.busRoutes.filter(r => r && Array.isArray(r.pts) && Array.isArray(r.stops)) : [];
       g.tasks = CM.Tasks.restore(s.tasks);
       M.pruneLinks(g.net);
