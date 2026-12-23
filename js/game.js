@@ -136,6 +136,8 @@
       if (CM.BgNet) CM.BgNet.noteBase(g);
       if (CM.Eras) CM.Eras.ensureBases(g);   // 城市发展对比基准：本局开始规划时（v2.2 阶段可视化）
       if (CM.Milestones) CM.Milestones.onStart(g);
+      // 空白建城进入可运行状态，让规划地块在接通道路后开始建设并逐步产生居民与车流。
+      if (g.emptySandbox) g.setSpeed(1);
       complete=true;
       return g;
     } finally {
