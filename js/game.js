@@ -533,13 +533,13 @@
   // 日终：按当天的日类型（工作日 / 周末）结算票款与运营费用，推进日期；返回是否跨月
   Game.prototype.dayType = function () { return CM.Model.dayType(this.clock.y, this.clock.m, this.clock.d); };
   Game.prototype.endDay = function () {
-    const dt = this.dayType(), daily=this.model.dailyFor(dt), cross=CM.CityLink.dayIncome(this,dt);
+    const dt = this.dayType(), travel=CM.Travel.daily(this,dt), daily=travel.model, cross=CM.CityLink.dayIncome(this,dt);
     this.econ.day(daily, this.compiled, this.clock.y, dt, cross, this.econ.cityAccounts ? CM.Guangfo.trafficWeights(this, dt) : null);
     let sandboxNet = this.emptySandbox && daily && daily.ready ? daily.fare/10000 - this.econ.dailyOps(daily,this.compiled,this.clock.y) + (cross||0)/10000 : 0;
     // 车站商业开发（v2.3）：收入与维护费进入同一建设预算余额。
     if (CM.TOD) { const v = CM.TOD.daily(this, dt); if (v.rev > 0) this.econ.income('commerce', v.rev, v.revBy); if (v.cost > 0) this.econ.spend('todCost', v.cost, v.costBy); sandboxNet += this.emptySandbox ? v.rev-v.cost : 0; }
     if (CM.Bus && this.busRoutes && this.busRoutes.length) {
-      const b = CM.Bus.daily(this, dt);
+      const b = travel.bus;
       if (b.rev > 0) this.econ.income('busFare', b.rev / 10000);
       if (b.ops > 0) this.econ.spend('busOps', b.ops / 10000);
       if (this.emptySandbox) sandboxNet += (b.rev-b.ops)/10000;
@@ -787,9 +787,10 @@
     const tot = this.city.totals();
     const last = this.econ.ledger[this.econ.ledger.length - 1];
     const transportSat = CM.Voices && CM.Voices.satisfaction ? CM.Voices.satisfaction(this) : null;
+    const travel=CM.Travel.daily(this,'wd');
     this.history.push({
       citySat: transportSat ? transportSat.city : this.econ.sat, metroSat: transportSat ? transportSat.metro : this.econ.sat, busSat: transportSat ? transportSat.bus : 52, roadSat: transportSat ? transportSat.road : 68,
-      y: this.clock.y, m: this.clock.m, pop: tot.pop, jobs: tot.jobs, share: d.metroShare || 0, cong: d.cong || 1, commute: dw.commute || d.commute || 0,
+      y: this.clock.y, m: this.clock.m, pop: tot.pop, jobs: tot.jobs, share: d.metroShare || 0, modeRoad: travel.shares.road, modeBus: travel.shares.bus, modeMetro: travel.shares.metro, cong: d.cong || 1, commute: dw.commute || d.commute || 0,
       riders: d.metro || 0, sat: this.econ.sat, funds: this.econ.isFree() ? null : this.econ.funds, coverage: d.coverage || 0,
       debt: this.econ.isFree() ? null : this.econ.debtTotal(), capex: this.econ.isFree() ? null : this.econ.capex,
       fare: last ? last.fare : 0, ops: last ? last.ops : 0, grant: last ? last.grant : 0, stations: this.compiled.stations.length,
