@@ -2,7 +2,29 @@
 (function (CM) {
   const C = CM.City.prototype, L = CM.LU;
   const labels = new Map([[L.RES,'住宅'],[L.COM,'商业楼'],[L.IND,'厂房'],[L.MIX,'商住楼'],[L.PARK,'公园'],[L.HILL,'山地'],[L.WATER,'水域'],[L.RURAL,'空地']]);
-  const projects = new Map([[L.RES,[5,36,0]],[L.COM,[8,0,25]],[L.IND,[10,0,32]],[L.MIX,[7,20,10]]]);
+  const projects = new Map([[L.RES,[18,360,0]],[L.COM,[24,0,220]],[L.IND,[28,0,180]],[L.MIX,[21,240,120]]]);
+  const D=CM.DATA,U=CM.U,baseHeightFor=C.heightFor;
+  C.heightFor = function(c,year) {
+    const base=baseHeightFor.call(this,c,year);
+    if(!this.emptySandbox) return base;
+    const land=this.lu[c],people=this.pop[c],jobs=this.jobs[c];
+    if(people+jobs<=0) return base;
+    const era=year<1995?0:year<2005?1:2;
+    let target=base,cap=400;
+    if(land===L.RES){target=22+2.2*Math.sqrt(people);cap=[21,75,150][era];}
+    else if(land===L.MIX){target=28+4.3*Math.sqrt(people+jobs);cap=[25,90,170][era];}
+    else if(land===L.COM){target=30+5*Math.sqrt(jobs);cap=[48,180,380][era];}
+    else if(land===L.IND){target=12+1.3*Math.sqrt(jobs);cap=26;}
+    else return base;
+    const region=this.regions[this.region[c]],mh=(region&&region.maxHeight)||D.maxHeight;
+    if(mh) cap=Math.min(cap,U.interp(mh,year));
+    const hills=this.hillLimits(),home=hills.homes[c],work=hills.jobs[c];
+    const homeCap=home<1?10+30*home:Infinity;
+    const hillCap=work<1&&(land===L.COM||land===L.MIX)?Math.min(homeCap,15+60*work):homeCap;
+    cap=Math.min(cap,hillCap);
+    const variation=.9+.2*U.hash2(c,7,this.seed);
+    return Math.max(base,Math.min(cap,target)*variation);
+  };
   const day = clock => Date.UTC(clock.y,clock.m-1,clock.d)/86400000;
   C.plotFrontage = function(c) {
     const x=c%this.W+.5, y=Math.floor(c/this.W)+.5;
