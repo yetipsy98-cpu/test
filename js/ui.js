@@ -1434,7 +1434,7 @@
     const colorLine = T.chain && net.lines[T.lineChoice];
     const lineColor = colorLine ? colorLine.color : T.nextLineColor(true);
     const nMulti = this.multi ? this.multi.stations.size + this.multi.segs.size : 0;
-    const key = [T.tool,T.terrainKind,T.terrainBrush,T.plotCell,(['zone','parcel','terrain'].includes(T.tool) || (T.tool==='select' && g.emptySandbox))?[g.city.version,g.clock.m,g.clock.d,g.speed].join('.'):'', gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, T.linePurpose, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.zoneDistrictId, T.tool === 'zone' ? g.clock.m : 0, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busType, T.busDepot, T.busTerminal, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
+    const key = [T.tool,T.terrainKind,T.terrainBrush,T.plotCell,(['zone','parcel','terrain'].includes(T.tool) || (T.tool==='select' && g.emptySandbox))?[g.city.version,g.clock.m,g.clock.d,g.speed].join('.'):'', gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, T.linePurpose, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.zoneDistrictId, T.tool === 'zone' ? g.clock.m : 0, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.roadBends.length, T.facilityType, T.busType, T.busDepot, T.busTerminal, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
     if (key === this._toKey && !el.classList.contains('hidden')) return;
     const sameStep = el.dataset.tool === T.tool && el.dataset.chain === String(T.chain || '');
     const scrollTop = sameStep && !el.classList.contains('hidden') ? el.scrollTop : 0;
@@ -1527,13 +1527,13 @@
         }));
     } else if (T.tool === 'road') {
       const transportEstimate = g.draft ? g.draftEval().transportCost || 0 : 0;
-      el.append(hint('car', T.roadStart ? '起点已标出：再点终点加入草案；继续点可逐段延伸，按“结束道路”收尾。' : '先选道路层级，再点陆地起点与终点；普通路不能跨水，桥梁自动抬升桥面并校验两岸缓坡。'),
+      el.append(hint('car', T.roadStart ? '已选起点' + (T.roadBends.length ? ' · 转弯点 ' + T.roadBends.length : '') + '：Shift + 点击添加转弯点，普通点击终点生成圆滑道路；按“结束道路”收尾。' : '先选道路层级，再点陆地起点；Shift + 点击添加转弯点，普通点击终点。曲线会自动平滑，跨水桥段保持直线并自动校验两岸缓坡。'),
         grp('道路等级', segc(T.roadClass, [[1, '支路', '通行能力较低'], [2, '次干道', '城市普通道路'], [3, '主干道', '通行能力较高'], [4, '快速路', '快速道路等级']], function (v) { T.roadClass = v; })),
         grp('道路层级', segc(T.roadLevel, [['surface', '地面'], ['underground', '地下'], ['bridge', '桥梁', '跨水路段：自动抬升桥面、生成桥墩，并校验两岸缓坡'], ['elevated', '高架']], function (v) { T.roadLevel = v; })),
         T.roadLevel === 'bridge' ? h('div', { class: 'note' }, '两端各留 2.5 格陆地作引坡，桥墩随桥面预览。') : h('div', { class: 'note' }, '车辆经过收费站才付费。'),
         h('div', { class: 'note' }, '本次交通草案 ' + U.fmtMoney(transportEstimate) + ' · 确认建设后扣款'),
         h('button', { class: 'btn sm ghost', disabled: !T.roadStart, onclick: function () {
-          T.roadStart = null; self.renderToolOpts();
+          T.roadStart = null; T.roadBends = []; self.renderToolOpts();
         } }, '结束道路'));
     } else if (T.tool === 'facility') {
       el.append(hint('building', '选择医院、体育场、大学、商业中心或大型公园，再点击可建设的陆地。设施会成为城市目的地。', '选择公共设施后点陆地放置'),
