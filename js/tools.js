@@ -2138,14 +2138,19 @@
     }
     return { riders: riders, rev: rev, ops: ops, net: rev - ops, routes: routes };
   };
-  const shareCache = new WeakMap();
-  Bus.modeShares = function (g,dt) {
-    const routes=(g.busRoutes||[]),key=[g.rev,g.city.version,g.model.version,dt,routes.map(r=>[r.id,r.buses,r.interval,r.fare,r.stops?.length].join(':')).join(',')].join('|'),old=shareCache.get(g);
+  // All transport surfaces consume one cached daily record. Metro/car come from the traffic model; bus uses the same city population, jobs and live routes.
+  const travelCache = new WeakMap();
+  CM.Travel = CM.Travel || {};
+  CM.Travel.daily = function (g,dt) {
+    const routes=g.busRoutes||[],key=[g.rev,g.city.version,g.model.version,dt,routes.map(r=>[r.id,r.buses,r.interval,r.fare,r.stops?.length].join(':')).join(',')].join('|'),old=travelCache.get(g);
     if(old&&old.key===key)return old.value;
-    const d=g.model.dailyFor(dt),trips=Math.max(0,d&&d.trips||0),metro=trips?Math.max(0,Math.min(1,d.metroShare||0)):0;
-    const riders=routes.length&&trips?Bus.daily(g,dt).riders:0,bus=trips?Math.max(0,Math.min(1-metro,riders/trips)):0;
-    const value={road:trips?Math.max(0,1-metro-bus):0,bus:bus,metro:metro,ready:trips>0};shareCache.set(g,{key,value});return value;
+    const model=g.model.dailyFor(dt),trips=Math.max(0,model&&model.trips||0),metroTrips=Math.max(0,Math.min(trips,model&&model.metro||0));
+    const bus=routes.length&&trips?Bus.daily(g,dt):{riders:0,rev:0,ops:0,routes:[]};
+    const busTrips=Math.min(Math.max(0,trips-metroTrips),Math.max(0,bus.riders)),roadTrips=Math.max(0,trips-metroTrips-busTrips);
+    const value={model:model,bus:bus,trips:trips,metroTrips:metroTrips,busTrips:busTrips,roadTrips:roadTrips,shares:{road:trips?roadTrips/trips:0,bus:trips?busTrips/trips:0,metro:trips?metroTrips/trips:0,ready:trips>0}};
+    travelCache.set(g,{key,value});return value;
   };
+  Bus.modeShares = function(g,dt) { return CM.Travel.daily(g,dt).shares; };
   Bus.draw = function (ctx, R, g) {
     const routes = g && g.busRoutes || [], planned = g && g.draft ? (g.draft.busRoutes || []).slice(g.draft.busBaseCount || 0) : [], draft = CM.tools && CM.tools.tool === 'bus' ? CM.tools.busDraft : null;
     if ((!routes.length && !planned.length && !(draft && draft.length)) || R.layerFade > 0.35) return;
