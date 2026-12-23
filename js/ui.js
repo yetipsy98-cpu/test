@@ -124,7 +124,7 @@
         h('div', { class: 'jumps' }, jmp('month', '+1月', 1, '推进 1 个月', 'jumpMonth'), timeFold('jump', '更多时间推进选项'))),
       h('div', { class: 'spacer' }),
       h('div', { class: 'cluster glass metrics' },
-        pill('money', '资金', 'coin', 'b-gold'), pill('econ', '经济增长', 'trend', 'b-violet', 'opt2'), pill('pop', '人口', 'people', 'b-blue', 'opt2', 'pop'), pill('share', '地铁分担率', 'metro', 'b-teal', 'opt3', 'cover'),
+        pill('money', '资金', 'coin', 'b-gold'), pill('econ', '经济增长', 'trend', 'b-violet', 'opt2'), pill('pop', '人口', 'people', 'b-blue', 'opt2', 'pop'), pill('share', '出行覆盖率', 'metro', 'b-teal', 'opt3', 'cover'),
         pill('cong', '拥堵指数', 'car', 'b-orange', 'opt5', 'cong'),
         this.mFold = h('button', { class: 'pill mfold off', 'data-tip': '展开其余指标', 'aria-expanded': 'false', onclick: function () { self.toggleMetricsMore(); } }, h('span', { class: 'mf-n' }, ''), ic('chev'))),
       h('div', { class: 'cluster glass actions' },
@@ -849,7 +849,9 @@
       if (Math.abs(dlt) < (pct ? 0.0005 : 0.005)) return '';
       return '<span class="trend ' + ((betterUp ? dlt > 0 : dlt < 0) ? 'good' : 'bad') + '">' + (dlt > 0 ? '▲' : '▼') + '</span>';
     };
-    setH(c.share.v, U.fmtPct(d.metroShare || 0) + ' ' + trend(d.metroShare || 0, prev && prev.share, true, true));
+    const cover=CM.travelCoverage(g),split=CM.Bus&&CM.Bus.modeShares?CM.Bus.modeShares(g,g.dayType()):{road:1-(d.metroShare||0),bus:0,metro:d.metroShare||0};
+    setH(c.share.v, U.fmtPct(cover.travel) + ' <small>道路 '+U.fmtPct(split.road)+' · 公交 '+U.fmtPct(split.bus)+' · 地铁 '+U.fmtPct(split.metro)+'</small> ' + trend(cover.travel, prev && prev.coverageTotal, true, true));
+    c.share.el.setAttribute('data-tip','综合出行覆盖率：道路 '+U.fmtPct(cover.road)+' · 公交 '+U.fmtPct(cover.bus)+' · 地铁 '+U.fmtPct(cover.metro)+'。下方为出行方式分担率，公交按现有线路客流估算，汽车为剩余出行。');
     if (!this._congT || performance.now() - this._congT > 900) { this._congT = performance.now(); this._cong = g.model.cityCongAt(W); }
     const cg = this._cong,congLevel=CM.Model.congestionLevel(cg);
     setH(c.cong.v, cg.toFixed(2) + ' <small>' + CM.Model.congestionNames[congLevel] + '</small>');
