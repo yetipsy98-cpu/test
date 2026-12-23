@@ -741,6 +741,36 @@
     }
     lineLayer(this, 'reclaimEdge', -89, e, { ww: 0.05, wp: 2.4 });
   };
+  // 玩家造山的 3D relief 直接由 city.terrainEdits 派生，不维护第二份地形状态。
+  GroundGL.prototype.syncSandboxRelief = function (R) {
+    const city=R.game.city, edits=city.terrainEdits||{}, hills=[];
+    for(const [key,kind] of Object.entries(edits)) if(kind==='hill') {const c=Number(key);if(Number.isInteger(c)&&c>=0&&c<city.N)hills.push([c%city.W+0.5,(c/city.W|0)+0.5]);}
+    const sig=this.surfaceKey+':'+city.terrainVer+':'+hills.length;
+    if(this.sig.sandboxRelief===sig)return;
+    this.sig.sandboxRelief=sig;this.drop('sandboxRelief');
+    if(!hills.length)return;
+    const step=0.25, samples=new Map();
+    for(const [cx,cz] of hills){
+      const ix0=Math.floor((cx-2)/step),ix1=Math.ceil((cx+2)/step),iz0=Math.floor((cz-2)/step),iz1=Math.ceil((cz+2)/step);
+      for(let iz=iz0;iz<=iz1;iz++)for(let ix=ix0;ix<=ix1;ix++){
+        const x=ix*step,z=iz*step,dist=Math.hypot(x-cx,z-cz);if(dist>2)continue;
+        const t=Math.max(0,1-dist/2),h=0.42*t*t*(3-2*t),key=ix+','+iz,old=samples.get(key);
+        if(!old||h>old.h)samples.set(key,{ix,iz,x,z,h});
+      }
+    }
+    const nodes=Array.from(samples.values()),index=new Map(nodes.map((q,i)=>[q.ix+','+q.iz,i])),positions=[],triangles=[];
+    for(const q of nodes)positions.push(q.x,0.006+q.h,q.z);
+    for(const q of nodes){
+      const a=index.get(q.ix+','+q.iz),b=index.get((q.ix+1)+','+q.iz),d=index.get(q.ix+','+(q.iz+1)),e=index.get((q.ix+1)+','+(q.iz+1));
+      if(b===undefined||d===undefined||e===undefined)continue;
+      if(q.h+nodes[b].h+nodes[d].h+nodes[e].h<0.008)continue;
+      triangles.push(a,d,b,b,d,e);
+    }
+    if(!triangles.length)return;
+    const T=this.T,geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setIndex(triangles);geo.computeVertexNormals();
+    const mat=new T.MeshStandardMaterial({color:R.th.ground.hill[1]||R.th.ground.hill[0],roughness:1,metalness:0,side:T.DoubleSide});
+    this.layer('sandboxRelief',-85,geo,mat);
+  };
   // 跑道、城墙（按年份）、校园展馆底板与地标设施平面（按开放的地标、设施与主题）
   GroundGL.prototype.syncSites = function (R) {
     const g = R.game, city = g.city, D = CM.DATA, TH = this.surface, G = TH.ground, CMM = CM.CFG.CELL_M;
@@ -948,7 +978,7 @@
     const L=this.V.sunDir;
     if(L && L[1]>.01)this.S.uCast.value.set(-L[0]/L[1],-L[2]/L[1]);
     this.syncCells(R, this.sig.cellTheme !== this.surfaceKey); this.sig.cellTheme = this.surfaceKey;
-    this.syncHill(R); this.syncFlags(R); this.syncReclaim(R); this.syncSites(R); this.syncLock(R); this.syncColors(R);
+    this.syncHill(R); this.syncSandboxRelief(R); this.syncFlags(R); this.syncReclaim(R); this.syncSites(R); this.syncLock(R); this.syncColors(R);
     // 每帧的公共参数：设备像素分辨率、线宽系数、每格像素的口径（与原位图级别一致：按不超过 1.5 的像素比计）
     const V = this.V, pr = V.pr || 1, cam = V.camera;
     const sz = V.r.getDrawingBufferSize(this.S.uRes.value); sz.set(Math.max(1, sz.x), Math.max(1, sz.y));
