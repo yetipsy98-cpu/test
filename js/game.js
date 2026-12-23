@@ -118,7 +118,7 @@
       g.model.setNetwork(g.compiled);
       lp(0.3, '建立交通模型');
       g.econ = new CM.Economy(g.mode, g.clock.y, g.clock.m);
-      if (g.emptySandbox) { g.sandboxFunds = CFG.economy.startFunds || 300000; g.econ.funds = g.sandboxFunds; }
+      if (g.emptySandbox) { g.econ.funds = CFG.economy.startFunds || 300000; g.sandboxFunds = g.econ.funds; }
       if (CM.Guangfo && !opts.emptySandbox) CM.Guangfo.seed(g.econ);
       g.model.fare = CM.Model.networkFare(g.net, g.econ.fare); g.model.crossFee = g.econ.cross;
       g.tasks = new CM.Tasks();
@@ -546,7 +546,7 @@
     }
     const toll = this.city && this.city.tollDaily ? this.city.tollDaily(this.model) : 0;
     if (toll > 0) this.econ.income('roadToll', toll / 10000);
-    if (this.emptySandbox) { this.sandboxFunds += sandboxNet + toll/10000; this.econ.funds = this.sandboxFunds; }
+    if (this.emptySandbox) { this.econ.funds += sandboxNet + toll/10000; this.sandboxFunds = this.econ.funds; }
     if(this.emptySandbox) this.city.updatePlots(this,this.clock,true);
     this.clock.d++;
     this.rev++;
@@ -1200,9 +1200,9 @@
         this.city.updateStreets(); this.city.buildGraphs(); this.model.syncRoad(); this._graphsDirty=false;
       }
       this.city.updatePlots(this,this.clock);
-      this.sandboxFunds = (this.sandboxFunds || 0) - ev.total;
+      this.econ.funds -= ev.total;
       this.econ.spend('construction', ev.total);
-      this.econ.funds = this.sandboxFunds;
+      this.sandboxFunds = this.econ.funds;
       this.touch();
     }
     const transportSummary = ev.transportCount ? '，道路与公交 ' + ev.transportCount + ' 项' : '';
@@ -1442,7 +1442,7 @@
       tasks: this.tasks.serialize(),
       corp: this.corp || undefined,   // 地铁公司的政府合同：招标、履约中与已结束的合同、履约信誉（v2.5）
       fleet: this.fleet || undefined,
-      sandboxFunds: this.emptySandbox ? this.sandboxFunds : undefined,
+      sandboxFunds: this.emptySandbox ? this.econ.funds : undefined,
       sandboxFinance: this.emptySandbox ? 1 : undefined,
       busRoutes: this.busRoutes || undefined,   // 车队：列车（车型、编组、购置年月与价格、配属线路与交路）与各线运营模式（v2.5）
       opsNote: this.opsNote || undefined,   // 地铁芯的过载提醒：持续月数与静默期（v2.5）
@@ -1503,8 +1503,11 @@
       g.noTasks = !!s.noTasks && g.mode === 'free';
       dateLegacyLinks(s);
       g.net = s.net;
-      if (g.emptySandbox) g.sandboxFunds = Number.isFinite(s.sandboxFunds) ? Math.max(0, s.sandboxFunds) : (CFG.economy.startFunds || 300000);
-      if (g.emptySandbox && g.econ) { g.econ.funds = g.sandboxFunds; if (s.sandboxFinance !== 1 && g.econ.cur) { g.econ.cur.start = g.sandboxFunds; g.econ.cur.end = g.sandboxFunds; } }
+      if (g.emptySandbox && g.econ) {
+        const balance=s.sandboxFinance===1 && Number.isFinite(g.econ.funds) ? g.econ.funds : (Number.isFinite(s.sandboxFunds) ? Math.max(0,s.sandboxFunds) : (CFG.economy.startFunds||300000));
+        g.econ.funds=balance; g.sandboxFunds=balance;
+        if (s.sandboxFinance!==1 && g.econ.cur) { g.econ.cur.start=balance; g.econ.cur.end=balance; }
+      }
       g.busRoutes = Array.isArray(s.busRoutes) ? s.busRoutes.filter(r => r && Array.isArray(r.pts) && Array.isArray(r.stops)) : [];
       g.tasks = CM.Tasks.restore(s.tasks);
       M.pruneLinks(g.net);
