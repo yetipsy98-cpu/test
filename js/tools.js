@@ -2143,8 +2143,8 @@
     const routes=(g.busRoutes||[]),key=[g.rev,g.city.version,g.model.version,dt,routes.map(r=>[r.id,r.buses,r.interval,r.fare,r.stops?.length].join(':')).join(',')].join('|'),old=shareCache.get(g);
     if(old&&old.key===key)return old.value;
     const d=g.model.dailyFor(dt),trips=Math.max(0,d&&d.trips||0),metro=trips?Math.max(0,Math.min(1,d.metroShare||0)):0;
-    const riders=routes.length?Bus.daily(g,dt).riders:0,bus=trips?Math.max(0,Math.min(1-metro,riders/trips)):0;
-    const value={road:Math.max(0,1-metro-bus),bus:bus,metro:metro};shareCache.set(g,{key,value});return value;
+    const riders=routes.length&&trips?Bus.daily(g,dt).riders:0,bus=trips?Math.max(0,Math.min(1-metro,riders/trips)):0;
+    const value={road:trips?Math.max(0,1-metro-bus):0,bus:bus,metro:metro,ready:trips>0};shareCache.set(g,{key,value});return value;
   };
   Bus.draw = function (ctx, R, g) {
     const routes = g && g.busRoutes || [], planned = g && g.draft ? (g.draft.busRoutes || []).slice(g.draft.busBaseCount || 0) : [], draft = CM.tools && CM.tools.tool === 'bus' ? CM.tools.busDraft : null;
