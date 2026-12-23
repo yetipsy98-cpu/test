@@ -267,7 +267,7 @@
     this.cur.debtEnd = this.debtTotal();
     this.cur.overdueEnd = this.overdue;
     // 票款与运营费用逐日结算，在流水中按月汇总为两条
-    if (!this.isFree()) {
+    if (!this.isFree() || this.sandboxAccount) {
       const c = this.cur, when = { y: c.y, m: c.m, d: U.daysInMonth(c.y, c.m) };
       if (c.fare > 0.5) this.log('fare', c.fare, 'gen', '本月轨道票款（' + c.days + ' 天' + (c.wdDays || c.weDays ? '：' + (c.wdDays || 0) + ' 个工作日、' + (c.weDays || 0) + ' 个周末日' : '') + '）', when);
       if (c.busFare > 0.5) this.log('fare', c.busFare, 'gen', '本月公交票款', when);
