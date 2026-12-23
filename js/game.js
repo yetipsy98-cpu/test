@@ -1190,7 +1190,7 @@
       if ((d.roads || []).length > (d.roadBaseCount || 0)) {
         this.city.updateStreets(); this.city.buildGraphs(); this.model.syncRoad(); this._graphsDirty=false;
       }
-      this.city.updatePlots(this.clock);
+      this.city.updatePlots(this,this.clock);
       this.sandboxFunds = Math.max(0, (this.sandboxFunds || 0) - ev.total);
       this.touch();
     }
