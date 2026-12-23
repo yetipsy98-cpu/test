@@ -753,7 +753,7 @@
       this.lastSlow = now;
       this.updateBanner();
       if(g.emptySandbox) {
-        if(['zone','terrain','parcel'].includes(this.tools.tool) && !this.toolopts.querySelector('input:focus,select:focus')) this.renderToolOpts();
+        if(['zone','terrain','parcel','select'].includes(this.tools.tool) && !this.toolopts.querySelector('input:focus,select:focus')) this.renderToolOpts();
         const key=g.id+'|'+g.clock.y+'|'+g.clock.m+'|'+g.city.version;
         if(key!==this._needKey) {
           this._needKey=key;
@@ -1424,7 +1424,7 @@
     const g = this.g(), T = this.tools, el = this.toolopts;
     if (!el) return;
     const gate = g && this.selection && this.selection.kind === 'facility' ? (g.city.planFac || []).find(function (x) { return x.id === this.selection.id && x.t === 'tollgate'; }, this) : null;
-    if (!g || !T || (T.tool === 'select' && !gate)) {
+    if (!g || !T || (T.tool === 'select' && !gate && !g.emptySandbox)) {
       el.classList.add('hidden'); this._replacingToolOpts = true;
       try { el.innerHTML = ''; } finally { this._replacingToolOpts = false; }
       this._toKey = null; return;
@@ -1434,7 +1434,7 @@
     const colorLine = T.chain && net.lines[T.lineChoice];
     const lineColor = colorLine ? colorLine.color : T.nextLineColor(true);
     const nMulti = this.multi ? this.multi.stations.size + this.multi.segs.size : 0;
-    const key = [T.tool,T.terrainKind,T.terrainBrush,T.plotCell,['zone','parcel','terrain'].includes(T.tool)?[g.city.version,g.clock.m,g.clock.d,g.speed].join('.'):'', gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, T.linePurpose, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.zoneDistrictId, T.tool === 'zone' ? g.clock.m : 0, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busType, T.busDepot, T.busTerminal, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
+    const key = [T.tool,T.terrainKind,T.terrainBrush,T.plotCell,(['zone','parcel','terrain'].includes(T.tool) || (T.tool==='select' && g.emptySandbox))?[g.city.version,g.clock.m,g.clock.d,g.speed].join('.'):'', gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, T.linePurpose, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.zoneDistrictId, T.tool === 'zone' ? g.clock.m : 0, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busType, T.busDepot, T.busTerminal, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
     if (key === this._toKey && !el.classList.contains('hidden')) return;
     const sameStep = el.dataset.tool === T.tool && el.dataset.chain === String(T.chain || '');
     const scrollTop = sameStep && !el.classList.contains('hidden') ? el.scrollTop : 0;
@@ -1471,7 +1471,15 @@
     const formCtl = () => grp('站台形式', h('select', { 'aria-label': '站台形式', onchange: e => { T.platForm = e.target.value; } }, M.PF_LIST.map(f => h('option', { value: f, selected: f === (T.platForm || M.defPf(T.buildType)) ? true : null }, M.pfName[f]))));
     this._replacingToolOpts = true;
     try { el.innerHTML = ''; } finally { this._replacingToolOpts = false; }
-    if (T.tool==='parcel') {
+    if (T.tool==='select' && g.emptySandbox) {
+      const total=g.city.totals(),demand=g.city.planDemand(g.clock.y+(g.clock.m-1)/12);
+      const cars=CM.agents?CM.agents.cars.filter(c=>!c.dying).length:0;
+      el.append(h('b',null,'城市运行概况'),
+        h('div',{class:'note'},'常住人口 '+Math.round(total.pop).toLocaleString('zh-CN')+' 人 · 岗位 '+Math.round(total.jobs).toLocaleString('zh-CN')+' 个'),
+        h('div',{class:'note'},'道路车辆 '+cars+' 辆 · 模拟速度 '+(g.speed||0)+'×'),
+        h('div',{class:'note'},'待满足需求：住宅 '+Math.round(demand.people).toLocaleString('zh-CN')+' 人 · 商业 '+Math.round(demand.commercial).toLocaleString('zh-CN')+' 岗 · 工业 '+Math.round(demand.industrial).toLocaleString('zh-CN')+' 岗'),
+        h('div',{class:'note'},'已自动启动模拟。规划住宅或就业用地并接通道路后，地块会施工、完工并逐步产生人口和车流；点「地块信息」可查看单格状态与剩余天数。'));
+    } else if (T.tool==='parcel') {
       const lines=Number.isInteger(T.plotCell)?g.city.plotText(T.plotCell,g.clock):['点击地图查看地块'];
       el.append(...lines.map((v,i)=>h(i===0?'b':'div',{class:'note'},v)));
     } else if (T.tool==='terrain') {
