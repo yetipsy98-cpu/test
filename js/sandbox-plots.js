@@ -162,7 +162,7 @@
       if(kind==='fill' && this.landFrac[k]===1 && this.lu[k]!==L.HILL || kind==='hill' && (this.lu[k]===L.HILL || this.landFrac[k]<.5) || kind==='water' && this.landFrac[k]===0) continue;
       (this.terrainEdits ||= {})[k]=kind;this.applyPlotTerrain(k,kind);edited.push(k);
     }
-    if(edited.length) {this.refreshPlotTerrain(edited);this.updateStreets();this.buildGraphs();g.model.syncRoad();g.touch();}
+    if(edited.length) {this.refreshPlotTerrain(edited);this.updateStreets();this.buildGraphs();g.model.syncRoad();g._graphsDirty=true;g._plotsChanged=true;g.touch();}
     return edited.length;
   };
 })(window.CM);
