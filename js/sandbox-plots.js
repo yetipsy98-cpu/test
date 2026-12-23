@@ -30,7 +30,7 @@
     const x=c%this.W+.5, y=Math.floor(c/this.W)+.5;
     return this.sandboxRoads.some(r=>(r.level || 'surface')==='surface' && CM.U.distToSeg(x,y,...r.a,...r.b)<=1.6);
   };
-  C.updatePlots = function(clock, tomorrow) {
+  C.updatePlots = function(g,clock, tomorrow) {
     if (!this.emptySandbox) return;
     const sites=this.buildSites ||= {}, today=day(clock)+(tomorrow?1:0);
     let completed=0;
@@ -100,7 +100,7 @@
     const key=[city.version,model&&model.version,g.rev,stopKey].join('|'),cached=travelCache.get(g);
     if(cached&&cached.key===key)return cached.value;
     let total=0,roadPop=0,busPop=0,metroPop=0,travelPop=0;
-    const r2=2.25*2.25,maxWalk=CFG.walk.maxAccessM;
+    const r2=2.25*2.25,maxWalk=CM.CFG.walk.maxAccessM;
     for(let c=0;c<city.N;c++) {
       const p=city.pop[c]||0;if(p<=0)continue;
       total+=p;
