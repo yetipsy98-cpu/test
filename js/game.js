@@ -86,6 +86,11 @@
       if (g.emptySandbox) {
         // Four no-cost access stubs are part of the map edge connection, ready for later roads to snap onto.
         const gates = (D.facilities || []).filter(function (f) { return String(f.id || '').startsWith('sandbox_gate_'); });
+        // 每次新建空白城市先还原固定边缘锚点，再按同一张地形选落点；避免沿用上一局改过的 f.at 造成刷新漂移。
+        for (const f of gates) {
+          const suffix=f.id.slice(-1);
+          f.at = suffix==='n'?[CFG.W/2,8]:suffix==='s'?[CFG.W/2,CFG.H-8]:suffix==='e'?[CFG.W-8,CFG.H/2]:[8,CFG.H/2];
+        }
         let added = 0;
         for (const f of gates) {
           const suffix = f.id.slice(-1), inward = suffix === 'n' ? [0, 1] : suffix === 's' ? [0, -1] : suffix === 'e' ? [-1, 0] : [1, 0];
@@ -113,7 +118,7 @@
       g.model.setNetwork(g.compiled);
       lp(0.3, '建立交通模型');
       g.econ = new CM.Economy(g.mode, g.clock.y, g.clock.m);
-      if (g.emptySandbox) g.sandboxFunds = CFG.economy.startFunds || 300000;
+      if (g.emptySandbox) { g.sandboxFunds = CFG.economy.startFunds || 300000; g.econ.funds = g.sandboxFunds; }
       if (CM.Guangfo && !opts.emptySandbox) CM.Guangfo.seed(g.econ);
       g.model.fare = CM.Model.networkFare(g.net, g.econ.fare); g.model.crossFee = g.econ.cross;
       g.tasks = new CM.Tasks();
@@ -528,17 +533,20 @@
   // 日终：按当天的日类型（工作日 / 周末）结算票款与运营费用，推进日期；返回是否跨月
   Game.prototype.dayType = function () { return CM.Model.dayType(this.clock.y, this.clock.m, this.clock.d); };
   Game.prototype.endDay = function () {
-    const dt = this.dayType();
-    this.econ.day(this.model.dailyFor(dt), this.compiled, this.clock.y, dt, CM.CityLink.dayIncome(this, dt), this.econ.cityAccounts ? CM.Guangfo.trafficWeights(this, dt) : null);
-    // 车站商业开发（TOD，v2.3）：广告与商铺租金，按当天客流逐日计入非票务收入；v2.5 起逐日扣除开发后的运营与维护成本
-    if (CM.TOD) { const v = CM.TOD.daily(this, dt); if (v.rev > 0) this.econ.income('commerce', v.rev, v.revBy); if (v.cost > 0) this.econ.spend('todCost', v.cost, v.costBy); }
+    const dt = this.dayType(), daily=this.model.dailyFor(dt), cross=CM.CityLink.dayIncome(this,dt);
+    this.econ.day(daily, this.compiled, this.clock.y, dt, cross, this.econ.cityAccounts ? CM.Guangfo.trafficWeights(this, dt) : null);
+    let sandboxNet = this.emptySandbox && daily && daily.ready ? daily.fare/10000 - this.econ.dailyOps(daily,this.compiled,this.clock.y) + (cross||0)/10000 : 0;
+    // 车站商业开发（v2.3）：收入与维护费进入同一建设预算余额。
+    if (CM.TOD) { const v = CM.TOD.daily(this, dt); if (v.rev > 0) this.econ.income('commerce', v.rev, v.revBy); if (v.cost > 0) this.econ.spend('todCost', v.cost, v.costBy); sandboxNet += this.emptySandbox ? v.rev-v.cost : 0; }
     if (CM.Bus && this.busRoutes && this.busRoutes.length) {
       const b = CM.Bus.daily(this, dt);
       if (b.rev > 0) this.econ.income('busFare', b.rev / 10000);
       if (b.ops > 0) this.econ.spend('busOps', b.ops / 10000);
+      if (this.emptySandbox) sandboxNet += (b.rev-b.ops)/10000;
     }
     const toll = this.city && this.city.tollDaily ? this.city.tollDaily(this.model) : 0;
     if (toll > 0) this.econ.income('roadToll', toll / 10000);
+    if (this.emptySandbox) { this.sandboxFunds += sandboxNet + toll/10000; this.econ.funds = this.sandboxFunds; }
     if(this.emptySandbox) this.city.updatePlots(this,this.clock,true);
     this.clock.d++;
     this.rev++;
@@ -1191,7 +1199,9 @@
         this.city.updateStreets(); this.city.buildGraphs(); this.model.syncRoad(); this._graphsDirty=false;
       }
       this.city.updatePlots(this,this.clock);
-      this.sandboxFunds = Math.max(0, (this.sandboxFunds || 0) - ev.total);
+      this.sandboxFunds = (this.sandboxFunds || 0) - ev.total;
+      this.econ.spend('construction', ev.total);
+      this.econ.funds = this.sandboxFunds;
       this.touch();
     }
     const transportSummary = ev.transportCount ? '，道路与公交 ' + ev.transportCount + ' 项' : '';
@@ -1492,6 +1502,7 @@
       dateLegacyLinks(s);
       g.net = s.net;
       if (g.emptySandbox) g.sandboxFunds = Number.isFinite(s.sandboxFunds) ? Math.max(0, s.sandboxFunds) : (CFG.economy.startFunds || 300000);
+      if (g.emptySandbox && g.econ) { g.econ.funds = g.sandboxFunds; if (g.econ.cur) { g.econ.cur.start = g.sandboxFunds; g.econ.cur.end = g.sandboxFunds; } }
       g.busRoutes = Array.isArray(s.busRoutes) ? s.busRoutes.filter(r => r && Array.isArray(r.pts) && Array.isArray(r.stops)) : [];
       g.tasks = CM.Tasks.restore(s.tasks);
       M.pruneLinks(g.net);
