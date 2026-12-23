@@ -850,7 +850,7 @@
       return '<span class="trend ' + ((betterUp ? dlt > 0 : dlt < 0) ? 'good' : 'bad') + '">' + (dlt > 0 ? '▲' : '▼') + '</span>';
     };
     const cover=CM.travelCoverage(g),split=CM.Bus&&CM.Bus.modeShares?CM.Bus.modeShares(g,g.dayType()):{road:1-(d.metroShare||0),bus:0,metro:d.metroShare||0};
-    setH(c.share.v, U.fmtPct(cover.travel) + ' <small>道路 '+U.fmtPct(split.road)+' · 公交 '+U.fmtPct(split.bus)+' · 地铁 '+U.fmtPct(split.metro)+'</small> ' + trend(cover.travel, prev && prev.coverageTotal, true, true));
+    setH(c.share.v, U.fmtPct(cover.travel) + ' <small>'+(split.ready?'道路 '+U.fmtPct(split.road)+' · 公交 '+U.fmtPct(split.bus)+' · 地铁 '+U.fmtPct(split.metro):'尚无出行数据')+'</small> ' + trend(cover.travel, prev && prev.coverageTotal, true, true));
     c.share.el.setAttribute('data-tip','综合出行覆盖率：道路 '+U.fmtPct(cover.road)+' · 公交 '+U.fmtPct(cover.bus)+' · 地铁 '+U.fmtPct(cover.metro)+'。下方为出行方式分担率，公交按现有线路客流估算，汽车为剩余出行。');
     if (!this._congT || performance.now() - this._congT > 900) { this._congT = performance.now(); this._cong = g.model.cityCongAt(W); }
     const cg = this._cong,congLevel=CM.Model.congestionLevel(cg);
