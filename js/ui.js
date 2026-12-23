@@ -830,7 +830,7 @@
     rg.arc.setAttribute('stroke-dashoffset', String(rg.C * (1 - frac)));
     const night = g.clock.minute < 360 || g.clock.minute >= 1140;
     if (night !== rg.night) { rg.night = night; rg.ico.innerHTML = night ? I.moon : I.sun; rg.el.classList.toggle('night', night); }
-    if (g.emptySandbox) setH(c.money.v, U.fmtMoney(g.sandboxFunds) + ' <small>建设预算</small>');
+    if (g.emptySandbox) setH(c.money.v, U.fmtMoney(g.econ.funds) + ' <small>城市资金</small>');
     else if (g.econ.isFree()) setH(c.money.v, '∞ <small>自由建造</small>');
     else {
       const f = g.econ.funds;
