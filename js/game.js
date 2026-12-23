@@ -118,7 +118,7 @@
       g.model.setNetwork(g.compiled);
       lp(0.3, '建立交通模型');
       g.econ = new CM.Economy(g.mode, g.clock.y, g.clock.m);
-      if (g.emptySandbox) { g.econ.funds = CFG.economy.startFunds || 300000; g.sandboxFunds = g.econ.funds; }
+      if (g.emptySandbox) { g.econ.sandboxAccount=true; g.econ.funds = CFG.economy.startFunds || 300000; g.sandboxFunds = g.econ.funds; }
       if (CM.Guangfo && !opts.emptySandbox) CM.Guangfo.seed(g.econ);
       g.model.fare = CM.Model.networkFare(g.net, g.econ.fare); g.model.crossFee = g.econ.cross;
       g.tasks = new CM.Tasks();
@@ -791,7 +791,7 @@
     this.history.push({
       citySat: transportSat ? transportSat.city : this.econ.sat, metroSat: transportSat ? transportSat.metro : this.econ.sat, busSat: transportSat ? transportSat.bus : 52, roadSat: transportSat ? transportSat.road : 68,
       y: this.clock.y, m: this.clock.m, pop: tot.pop, jobs: tot.jobs, share: d.metroShare || 0, modeRoad: travel.shares.road, modeBus: travel.shares.bus, modeMetro: travel.shares.metro, cong: d.cong || 1, commute: dw.commute || d.commute || 0,
-      riders: d.metro || 0, sat: this.econ.sat, funds: this.econ.isFree() ? null : this.econ.funds, coverage: d.coverage || 0,
+      riders: d.metro || 0, sat: this.econ.sat, funds: this.econ.isFree() && !this.emptySandbox ? null : this.econ.funds, coverage: d.coverage || 0,
       debt: this.econ.isFree() ? null : this.econ.debtTotal(), capex: this.econ.isFree() ? null : this.econ.capex,
       fare: last ? last.fare : 0, ops: last ? last.ops : 0, grant: last ? last.grant : 0, stations: this.compiled.stations.length,
       trips: d.trips || 0, crowd: d.crowdShare || 0, ridersWk: dw.metro || 0, ridersWe: de.metro || 0, tm: CFG.TRAFFIC_MODEL,
@@ -1505,7 +1505,7 @@
       g.net = s.net;
       if (g.emptySandbox && g.econ) {
         const balance=s.sandboxFinance===1 && Number.isFinite(g.econ.funds) ? g.econ.funds : (Number.isFinite(s.sandboxFunds) ? Math.max(0,s.sandboxFunds) : (CFG.economy.startFunds||300000));
-        g.econ.funds=balance; g.sandboxFunds=balance;
+        g.econ.sandboxAccount=true; g.econ.funds=balance; g.sandboxFunds=balance;
         if (s.sandboxFinance!==1 && g.econ.cur) { g.econ.cur.start=balance; g.econ.cur.end=balance; }
       }
       g.busRoutes = Array.isArray(s.busRoutes) ? s.busRoutes.filter(r => r && Array.isArray(r.pts) && Array.isArray(r.stops)) : [];
