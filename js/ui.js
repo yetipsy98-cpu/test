@@ -1434,7 +1434,7 @@
     const colorLine = T.chain && net.lines[T.lineChoice];
     const lineColor = colorLine ? colorLine.color : T.nextLineColor(true);
     const nMulti = this.multi ? this.multi.stations.size + this.multi.segs.size : 0;
-    const key = [T.tool,T.terrainKind,T.terrainBrush,T.plotCell,(['zone','parcel','terrain'].includes(T.tool) || (T.tool==='select' && g.emptySandbox))?[g.city.version,g.clock.m,g.clock.d,g.speed].join('.'):'', gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, T.linePurpose, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.zoneDistrictId, T.tool === 'zone' ? g.clock.m : 0, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.roadBends.length, T.facilityType, T.busType, T.busDepot, T.busTerminal, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
+    const key = [T.tool,T.terrainKind,T.terrainBrush,T.plotCell,(['zone','parcel','terrain'].includes(T.tool) || (T.tool==='select' && g.emptySandbox))?[g.city.version,g.model.version,g.rev,g.clock.m,g.clock.d,g.speed,(g.busRoutes||[]).map(r=>r.id).join(',')].join('.'):'', gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, T.linePurpose, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.zoneDistrictId, T.tool === 'zone' ? g.clock.m : 0, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.roadBends.length, T.facilityType, T.busType, T.busDepot, T.busTerminal, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
     if (key === this._toKey && !el.classList.contains('hidden')) return;
     const sameStep = el.dataset.tool === T.tool && el.dataset.chain === String(T.chain || '');
     const scrollTop = sameStep && !el.classList.contains('hidden') ? el.scrollTop : 0;
@@ -1574,7 +1574,8 @@
         h('div', { class: 'row wrap', style: { gap: '6px' } }, districtSelect,
           h('span', { class: 'tiny muted' }, activeDistrict ? '当前：' + activeDistrict.name : '新规划不归入命名新区')),
         h('div', { class: 'note' }, '全市待满足需求：住宅 ' + Math.round(demand.people).toLocaleString('zh-CN') + ' 人 · 商业 ' + Math.round(demand.commercial).toLocaleString('zh-CN') + ' 岗 · 工业 ' + Math.round(demand.industrial).toLocaleString('zh-CN') + ' 岗'),
-        h('div', { class: 'note' }, '有需求且地块接通道路时才会逐步建成；需求为 0 时，规划只保留用地与新区名称，不会凭空盖楼。'));
+        h('div', { class: 'note' }, '有需求且地块接通道路时才会逐步建成；需求为 0 时，规划只保留用地与新区名称，不会凭空盖楼。'),
+        h('div', { class: 'note' }, (function () { const x=CM.travelCoverage(g), pct=v=>Math.round(v*100)+'%'; return '出行覆盖率 '+pct(x.travel)+'（道路 '+pct(x.road)+' · 公交 '+pct(x.bus)+' · 地铁 '+pct(x.metro)+'）'; })()));
     } else if (T.tool === 'line') {
       if (!T.chain || !net.stations[T.chain]) el.appendChild(hint('route', '点击空地开始新线路 · 点击线路端点继续延长', '点空地起线，点端点延长，长按拖出站台'));
       else {
