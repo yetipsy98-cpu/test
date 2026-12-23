@@ -733,7 +733,7 @@
         const lowVolume = L.playerRoad && vol > 0 && dtv > 0;
         // Delivery and neighbourhood trips within one transport zone do not enter the inter-zone assignment.
         let frontageTrip = null;
-        if (L.playerRoad && dtv > 0 && !localCars && vol < 5) {
+        if (L.playerRoad && dtv > 0 && vol < 5) {
           const x = Math.floor((L.bbox[0]+L.bbox[2])/2), y = Math.floor((L.bbox[1]+L.bbox[3])/2);
           for (let j=y-1;j<=y+1 && !frontageTrip;j++) for(let i=x-1;i<=x+1;i++) {
             const c = city.cellAt(i,j);
@@ -741,6 +741,9 @@
             if (city.buildSites?.[c]) { frontageTrip='truck'; break; }
             if (city.pop[c]+city.jobs[c]>0) { frontageTrip='car'; break; }
           }
+          // 空白建城的接入道路代表外来车流。城市尚未建成时也维持少量可见交通，
+          // 等住宅与岗位形成真实流量后再由交通模型接管，不会铺满整张地图。
+          if (!frontageTrip && city.emptySandbox && localCars < 12) frontageTrip='car';
         }
         if (vol < 5 && !lowVolume && !frontageTrip) continue;
         const ratio = model.arcRatioAt(a, W);
