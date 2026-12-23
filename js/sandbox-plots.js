@@ -33,6 +33,10 @@
   C.updatePlots = function(clock, tomorrow) {
     if (!this.emptySandbox) return;
     const sites=this.buildSites ||= {}, today=day(clock)+(tomorrow?1:0);
+    for(let c=0;c<this.N;c++) if(this.pop[c]+this.jobs[c]>0) {
+      const h=this.heightFor(c,clock.y);
+      if(Math.abs(h-this.bh[c])>.25) {this.bh[c]=h;this.dirty.add(c);this.version++;}
+    }
     if (!this.plotQueue) {
       this.plotQueue=new Set();
       for (let c=0;c<this.N;c++) if (this.planPreview[c] && !this.pop[c] && !this.jobs[c]) this.plotQueue.add(c);
