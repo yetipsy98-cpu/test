@@ -33,6 +33,7 @@
   C.updatePlots = function(clock, tomorrow) {
     if (!this.emptySandbox) return;
     const sites=this.buildSites ||= {}, today=day(clock)+(tomorrow?1:0);
+    let completed=0;
     for(let c=0;c<this.N;c++) if(this.pop[c]+this.jobs[c]>0) {
       const h=this.heightFor(c,clock.y);
       if(Math.abs(h-this.bh[c])>.25) {this.bh[c]=h;this.dirty.add(c);this.version++;}
@@ -46,10 +47,10 @@
       if (this.plan[c]!==job.use || !this.plotFrontage(c)) {delete sites[c]; this.version++; continue;}
       if (job.end>today) continue;
       this.lu[c]=job.use; this.pop[c]+=job.people; this.jobs[c]+=job.jobs;
-      this.bh[c]=this.heightFor(c,clock.y); this.urbanYear[c]=clock.y;
-      this.dirty.add(c); this.version++; delete sites[c]; this.plotQueue.delete(c);
+      this.street[c]=1; this.bh[c]=this.heightFor(c,clock.y); this.urbanYear[c]=clock.y;
+      this.dirty.add(c); this.version++; completed++; delete sites[c]; this.plotQueue.delete(c);
     }
-    if (!this.plotQueue.size) return;
+    if (!this.plotQueue.size) { this.syncCompletedPlots(g,completed); return completed; }
     const demand=this.planDemand(clock.y+(clock.m-1)/12);
     const available={people:Math.floor(demand.people),commercial:Math.floor(demand.commercial),industrial:Math.floor(demand.industrial)};
     for (const job of Object.values(sites)) {
@@ -65,6 +66,18 @@
       sites[c]={use,people,jobs,end:today+spec[0]};
       available.people-=people; available[sector]-=jobs; this.version++;
     }
+    this.syncCompletedPlots(g,completed);
+    return completed;
+  };
+  C.syncCompletedPlots = function(g,completed) {
+    if(!completed || !g) return;
+    this.updateStreets(); this.buildGraphs();
+    g._graphsDirty=true; g._plotsChanged=true;
+    if(g.model) {
+      g.model.syncRoad();
+      g.model.buildZones(); g.model.buildDemand(); g.model.wake(1);
+    }
+    g.touch();
   };
   C.plotText = function(c,clock) {
     const use=this.plan[c], job=this.buildSites?.[c], occupied=this.pop[c]+this.jobs[c]>0;
@@ -77,6 +90,29 @@
     if(facility) status=facility.n;
     else if(!occupied && !job && !this.planPreview[c] && this.pickSandboxRoad(c%this.W+.5,Math.floor(c/this.W)+.5,.6)>=0) status='已建道路';
     return [district?.name || '未命名地块',status,'居民 '+Math.round(this.pop[c])+' 人 · 岗位 '+Math.round(this.jobs[c])+' 个','地块 '+c%this.W+'，'+Math.floor(c/this.W)];
+  };
+  const travelCache=new WeakMap();
+  CM.travelCoverage = function(g) {
+    const city=g&&g.city,model=g&&g.model;
+    if(!city) return {road:0,bus:0,metro:0,travel:0,population:0};
+    const stops=(g.busRoutes||[]).flatMap(r=>r.stops||[]),acc=model&&model.net&&model.net.acc,cellWalk=acc&&acc.cellWalk;
+    const stopKey=stops.map(p=>p[0].toFixed(2)+','+p[1].toFixed(2)).join(';');
+    const key=[city.version,model&&model.version,g.rev,stopKey].join('|'),cached=travelCache.get(g);
+    if(cached&&cached.key===key)return cached.value;
+    let total=0,roadPop=0,busPop=0,metroPop=0,travelPop=0;
+    const r2=2.25*2.25,maxWalk=CFG.walk.maxAccessM;
+    for(let c=0;c<city.N;c++) {
+      const p=city.pop[c]||0;if(p<=0)continue;
+      total+=p;
+      const road=city.street[c]===1||(city.plotFrontage&&city.plotFrontage(c));
+      const x=c%city.W+.5,y=(c/city.W|0)+.5;
+      let bus=false;
+      for(const s of stops){const dx=x-s[0],dy=y-s[1];if(dx*dx+dy*dy<=r2){bus=true;break;}}
+      const metro=!!cellWalk&&cellWalk[c]<=maxWalk;
+      if(road)roadPop+=p;if(bus)busPop+=p;if(metro)metroPop+=p;if(road||bus||metro)travelPop+=p;
+    }
+    const value={road:total?roadPop/total:0,bus:total?busPop/total:0,metro:total?metroPop/total:0,travel:total?travelPop/total:0,population:total};
+    travelCache.set(g,{key:key,value:value});return value;
   };
   C.roadDesignLevel = function(a,b,level='surface') {
     if (level!=='surface' || !a) return level;
