@@ -537,6 +537,7 @@
     }
     const toll = this.city && this.city.tollDaily ? this.city.tollDaily(this.model) : 0;
     if (toll > 0) this.econ.income('roadToll', toll / 10000);
+    if(this.emptySandbox) this.city.updatePlots(this.clock,true);
     this.clock.d++;
     this.rev++;
     if (this.clock.d > U.daysInMonth(this.clock.y, this.clock.m)) {
@@ -938,6 +939,7 @@
   };
   Game.prototype.stageSandboxRoad = function (a, b, cls, toll, level) {
     if (!this.emptySandbox || !Array.isArray(a) || !Array.isArray(b)) return { error: '道路只能加入空白建城草案' };
+    level=this.city.roadDesignLevel(a,b,level);
     const c0 = this.city, roadLevel = ['surface', 'underground', 'elevated', 'bridge'].includes(level) ? level : 'surface';
     const valid = c0.validateSandboxRoad(a, b, roadLevel);
     if (!valid.ok) return { error: valid.reason };
@@ -1183,7 +1185,10 @@
         this.city.sandboxRoads[this.city.sandboxRoads.length - 1].id = road.id;
       }
       this.busRoutes = M.clone(d.busRoutes || this.busRoutes || []);
-      this.city.updateStreets(); this.city.buildGraphs(); this._graphsDirty = true;
+      if ((d.roads || []).length > (d.roadBaseCount || 0)) {
+        this.city.updateStreets(); this.city.buildGraphs(); this.model.syncRoad(); this._graphsDirty=false;
+      }
+      this.city.updatePlots(this.clock);
       this.sandboxFunds = Math.max(0, (this.sandboxFunds || 0) - ev.total);
       this.touch();
     }

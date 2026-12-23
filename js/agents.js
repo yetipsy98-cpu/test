@@ -704,6 +704,7 @@
     const maxCars = Math.round(CFG.perf.maxCars * density);
     let activeCars=0;for(const c of this.cars)if(!c.dying&&++activeCars>maxCars&&c.age>18)c.retire=true;
     let total = this.cars.length;
+    let localCars = city.emptySandbox ? this.cars.filter(car => car.frontageTrip && !car.dying).length : 0;
     const step = this.frameFlip = !this.frameFlip;
     const bk = this.carBuckets, viewKey = [Math.floor((v.x0 - margin) / bk.tile), Math.floor((v.y0 - margin) / bk.tile), Math.floor((v.x1 + margin) / bk.tile), Math.floor((v.y1 + margin) / bk.tile)].join(':');
     if (!this.visibleRoads || this.visibleRoads.key !== viewKey) this.visibleRoads = { key: viewKey, ids: CM.Geo.query(bk, v.x0 - margin, v.y0 - margin, v.x1 + margin, v.y1 + margin).sort(function (a, b) { return a - b; }) };
@@ -728,15 +729,28 @@
         if (L.oneDir!=null && L.oneDir!==dir) continue;
         const a = 2 * L.id + dir;
         const vol = model.arcVolAt(a, W);
-        if (vol < 5) continue;
+        // At low volumes, sample occasional arrivals instead of rounding every short link down to zero.
+        const lowVolume = L.playerRoad && vol > 0 && dtv > 0;
+        // Delivery and neighbourhood trips within one transport zone do not enter the inter-zone assignment.
+        let frontageTrip = null;
+        if (L.playerRoad && dtv > 0 && !localCars && vol < 5) {
+          const x = Math.floor((L.bbox[0]+L.bbox[2])/2), y = Math.floor((L.bbox[1]+L.bbox[3])/2);
+          for (let j=y-1;j<=y+1 && !frontageTrip;j++) for(let i=x-1;i<=x+1;i++) {
+            const c = city.cellAt(i,j);
+            if (c < 0) continue;
+            if (city.buildSites?.[c]) { frontageTrip='truck'; break; }
+            if (city.pop[c]+city.jobs[c]>0) { frontageTrip='car'; break; }
+          }
+        }
+        if (vol < 5 && !lowVolume && !frontageTrip) continue;
         const ratio = model.arcRatioAt(a, W);
         const sp = CFG.road.speed[L.cls] / Math.min(8, ratio);
         const lenKm = L.lenM / 1000;
         const target = Math.min(lenKm * capKm(L), vol / sp * lenKm * vis * jam(ratio) * density * this.trafficSample.rate);
         const list = idx.get(2 * a), slow = idx.get(2 * a + 1);
         const have = (list ? list.length : 0) + (slow ? slow.length : 0);
-        if (have < target - 0.5 && budget > 0 && total < maxCars) {
-          const kind = kindFor(L), lane = kind === 'bike' || kind === 'moto' ? 1 : 0, len = this.carLane(L,dir,lane).total, same = lane ? slow : list;
+        if (((frontageTrip && !have) || have < target - 0.5 || (lowVolume && !have && Math.random() < Math.min(.12,vol / 3600 * dtv))) && budget > 0 && total < maxCars) {
+          const kind = frontageTrip || kindFor(L), lane = kind === 'bike' || kind === 'moto' ? 1 : 0, len = this.carLane(L,dir,lane).total, same = lane ? slow : list;
           // 出生点优先选在画面外（从画面边缘开进来）；整段都在画面内时才就地出现，并且淡入得慢一些（v3.2）
           let s = 0, seen = true;
           for (let tries = 0; tries < 3 && seen; tries++) { s = Math.random() * Math.max(0,len-Math.min(.13,len*.28)); const q = this.carLaneAt(L,dir,lane,s,{}); seen = this.onScreen(R, q.x, q.y, 40); }
@@ -753,6 +767,7 @@
             c.goal=this.tripGoal(city,pose.x,pose.y,hr,1.5,12,dir?L.pts[0]:L.pts[L.pts.length-1],pose);   // 这趟车的目的地
             // 暂停时也会补充车流，首次显示前就要应用隧道遮挡。
             c.tunA = this.carInTunnel(c,L,len) ? TUN_ALPHA : 1;
+            if (frontageTrip) { c.frontageTrip = true; localCars++; }
             this.cars.push(c); this.idxAdd(c); budget--; total++;
           }
         } else if (have > target * 1.4 + 1) {

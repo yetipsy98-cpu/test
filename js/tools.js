@@ -918,6 +918,15 @@
     const g = this.game(), R = this.R;
     if (g.jumping) return;
     let w = this.world(sx, sy, this.buildH());
+    if (g.emptySandbox && ['parcel','terrain'].includes(this.tool)) {
+      const c=g.city.cellAt(w.x,w.y); if(c<0) return;
+      this.plotCell=c;
+      if(this.tool==='terrain') {
+        const n=g.city.paintTerrain(g,c,this.terrainKind || 'fill',this.terrainBrush || 1);
+        this.ui.toast(n?'已修改 '+n+' 格地形':'请选择空闲地块或水面','info');
+      }
+      this.ui.renderToolOpts(); return;
+    }
     const building = this.tool === 'line' || this.tool === 'station';
     let st = bend ? null : building ? R.pickBuildStation(sx, sy) : R.pickStation(sx, sy);
     let seg = st || bend ? null : R.pickSegment(sx, sy);
@@ -975,7 +984,7 @@
         if (c < 0) { ui.toast('请在地图范围内规划', 'info'); break; }
         let changed = 0, rejected = null;
         for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) { const q = g.city.cellAt(cx + dx + 0.5, cy + dy + 0.5), res = g.city.zoneCell(q, this.zoneType, this.zoneDistrictId); if (res.ok && res.changed) changed++; else if (!res.ok) rejected ||= res.reason; }
-        if (changed) { g.touch(); sfx('place'); ui.toast('已规划 ' + changed + ' 个地块' + (rejected ? '；部分地块不可规划' : ''), 'good'); }
+        this.plotCell=c; if (changed) { g.city.updatePlots(g.clock); g.touch(); ui.renderToolOpts(); sfx('place'); ui.toast('已规划 ' + changed + ' 个地块' + (rejected ? '；部分地块不可规划' : ''), 'good'); }
         else ui.toast(rejected || '地块规划没有变化', 'info');
         break;
       }
@@ -1007,6 +1016,7 @@
           else {
             const c = g.city.cellAt(w.x, w.y);
             if (CM.CityLink.at(g, w.x, w.y)) CM.CityLink.offer(ui);   // 已接通时点对岸城市的范围进入对岸
+            else if (g.emptySandbox && c>=0) { this.setTool('parcel'); this.plotCell=c; ui.renderToolOpts(); }
             else if (c >= 0 && this.ui.layer !== 'none') ui.select({ kind: 'zone', id: g.city.zoneOf(c) });
             else ui.select(null);
           }
@@ -1605,10 +1615,33 @@
     }
     ctx.restore();
   };
+  CM.drawBuiltRoads = function(ctx,R,g) {
+    // 自建道路在主地图绘制层之外再画一遍，避免地面分层/后台缓存导致“修成了但看不见”。
+    if (g.emptySandbox && g.city.sandboxRoads && g.city.sandboxRoads.length) for (const road of g.city.sandboxRoads) {
+      const color = road.level === 'bridge' ? '#188b8b' : road.level === 'elevated' ? '#b66a20' : road.level === 'underground' ? '#7254a2' : road.toll > 0 ? '#b7791f' : '#46515d';
+      drawSandboxRoadStroke(ctx,R,g.city,road, color, 5, road.level === 'underground' ? [5, 4] : [], true);
+    }
+  };
   Tools.prototype.drawOverlay = function (ctx, R) {
     this.tagPrev = this.tagRect; this.tagRect = null;
     const g = this.game(); if (!g) return;
     const net = this.net();
+    if (g.emptySandbox) {
+      const city=g.city, v=R.view;
+      ctx.save();
+      for (const key of Object.keys(city.buildSites || {})) {
+        const x=key%city.W+.5,y=Math.floor(key/city.W)+.5;
+        if (v && (x<v.x0 || x>v.x1 || y<v.y0 || y>v.y1)) continue;
+        const p=R.P(x,y,0); ctx.fillStyle='#ce8734';ctx.fillRect(p.x-3,p.y-3,6,6);
+      }
+      if (Number.isInteger(this.plotCell) && ['zone','parcel','terrain'].includes(this.tool)) {
+        const x=this.plotCell%city.W,y=Math.floor(this.plotCell/city.W);
+        ctx.beginPath();[[x,y],[x+1,y],[x+1,y+1],[x,y+1]].forEach(([a,b],i)=>{
+          const p=R.P(a,b,0);if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);
+        });ctx.closePath();ctx.strokeStyle='#2989bf';ctx.lineWidth=2;ctx.stroke();
+      }
+      ctx.restore();
+    }
     const drawRoad = (road, color, width, dash, piers) =>
       drawSandboxRoadStroke(ctx, R, g.city, road, color, width, dash, piers);
     if (this.tool === 'measure') this.drawMeasure(ctx, R);
@@ -1634,11 +1667,6 @@
     if (this.snapPt && CM.Grid && CM.Grid.snapOn() && (this.drag || this.tool === 'station' || this.tool === 'line')) CM.Grid.drawSnapMark(ctx, R, this.snapPt);
     // 空白建城的四侧城际口岸始终显示；车站吸附到这里后，可把地图外客流接进地铁网。
     if (g.emptySandbox && CM.Fac) for (const f of CM.Fac.list(g.city)) if (f.ext) { const portal = CM.Fac.portal(f); if (!portal) continue; const p = R.P(portal.x, portal.y, 0); ctx.save(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1683d8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#1683d8'; ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.font = '600 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(22,131,216,.95)'; ctx.lineWidth = 3; ctx.strokeText('城际接入', p.x, p.y - 12); ctx.fillText('城际接入', p.x, p.y - 12); ctx.restore(); }
-    // 自建道路在主地图绘制层之外再画一遍，避免地面分层/后台缓存导致“修成了但看不见”。
-    if (g.emptySandbox && g.city.sandboxRoads && g.city.sandboxRoads.length) for (const road of g.city.sandboxRoads) {
-      const color = road.level === 'bridge' ? '#188b8b' : road.level === 'elevated' ? '#b66a20' : road.level === 'underground' ? '#7254a2' : road.toll > 0 ? '#b7791f' : '#46515d';
-      drawRoad(road, color, 5, road.level === 'underground' ? [5, 4] : [], true);
-    }
         // 待确认的道路草案也要在地图上可见，使用虚线与亮色区分已建道路，避免“草案里有、地图上没有”。
     if (g.emptySandbox && g.draft) for (const road of (g.draft.roads || []).slice(g.draft.roadBaseCount || 0)) {
       const color = road.level === 'bridge' ? '#22b8a8' : road.level === 'elevated' ? '#e4872c' : road.level === 'underground' ? '#8b6fc2' : '#20a4d8';
@@ -1676,14 +1704,14 @@
     if (this.tool === 'road' && cur && !this.cursorOut) {
       const end = snapRoadPoint(g, [cur.x, cur.y]);
       const start = this.roadStart;
-      const road = { a: start || end, b: end, level: this.roadLevel, cls: this.roadClass };
+      const road = { a: start || end, b: end, level: g.city.roadDesignLevel(start,end,this.roadLevel), cls: this.roadClass };
       const tip = R.P(end[0], end[1], sandboxRoadHeight(road, 1));
       if (start) {
         drawRoad(road, '#168bb7', 5, [9, 6], true);
         const origin = R.P(start[0], start[1], sandboxRoadHeight(road, 0));
         const km = Math.hypot(start[0] - end[0], start[1] - end[1]) * CFG.CELL_M / 1000;
         tag(ctx, (origin.x + tip.x) / 2, (origin.y + tip.y) / 2 - 16,
-          U.fmtKm(km * 1000) + ' · ' + U.fmtMoney(g.roadEstimate(km, road.cls, road.level)), '#235268');
+          (road.level==='bridge'?'桥梁 · ':'') + U.fmtKm(km * 1000) + ' · ' + U.fmtMoney(g.roadEstimate(km, road.cls, road.level)), '#235268');
       }
       ctx.save(); ctx.beginPath(); ctx.arc(tip.x, tip.y, 5, 0, 2 * Math.PI);
       ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#168bb7'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();

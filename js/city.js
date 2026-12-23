@@ -78,8 +78,11 @@
     const total = this.totals(), y = Number.isFinite(year) ? year : CFG.START.y;
     const popTarget = U.interp(CFG.growth.popCurve, y + 1 / 12);
     const jobsTarget = popTarget * U.interp(CFG.growth.jobsRatio, y + 1 / 12);
-    const people = Math.max(0, popTarget - total.pop), jobs = Math.max(0, jobsTarget - total.jobs);
-    return { people: people, commercial: jobs * 0.55, industrial: jobs * 0.45, jobs: jobs };
+    let industrialJobs = 0;
+    for (let c=0;c<this.N;c++) if (this.lu[c]===LU.IND) industrialJobs += this.jobs[c];
+    const commercial=Math.max(0,jobsTarget*.55-(total.jobs-industrialJobs));
+    const industrial=Math.max(0,jobsTarget*.45-industrialJobs);
+    return {people:Math.max(0,popTarget-total.pop),commercial,industrial,jobs:commercial+industrial};
   };
 
   City.prototype.zoneOf = function (c) {
@@ -1721,7 +1724,7 @@
     for (let k = 0; k <= samples; k++) {
       const t = k / samples, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, c = this.cellAt(x, y);
       if (c < 0) return { ok: false, reason: '道路不能超出地图范围' };
-      const wet = this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER;
+      const wet = this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER || !!this.waterAt(x,y);
       if (wet) { if (firstWater < 0) firstWater = k; lastWater = k; }
     }
     if (firstWater >= 0 && !bridge) return { ok: false, reason: '地面道路不能经过水域，请改选桥梁' };
@@ -1808,7 +1811,7 @@
     const built = new Uint8Array(base + this.sandboxRoads.length); built.set(this.roadsBuilt.subarray(0, base));
     for (let i = 0; i < this.sandboxRoads.length; i++) {
       const r = this.sandboxRoads[i], p = Float32Array.from([r.a[0], r.a[1], r.b[0], r.b[1]]), name = '自建道路 ' + (i + 1);
-      const group = { name: name, cls: Math.max(2, r.cls | 0), flags: 0, ways: [p], bbox: CM.Geo.bbox(p), year: CFG.START.y, sim: true, player: true, toll: r.toll || 0, level: r.level || 'surface' };
+      const group = { name: name, cls: Math.max(2, r.cls | 0), flags: r.level==='bridge'?1:r.level==='underground'?2:0, ways: [p], bbox: CM.Geo.bbox(p), year: CFG.START.y, sim: true, player: true, toll: r.toll || 0, level: r.level || 'surface' };
       const gi = this.roadGroups.length; this.roadGroups.push(group); this.roadWays.push({ g: gi, p: p, bbox: group.bbox }); this.roadNames.push(name); built[gi] = 1;
     }
     this.roadsBuilt = built;
@@ -2001,6 +2004,9 @@
       const real = L.name ? this.snapToRoad(L.name, pts, L) : null;
       if (real) { pts = real; L.real = true; }
       else if (L.cls >= 3 && pts.length > 2) pts = U.chaikin(pts, 2);
+      if (this.emptySandbox && L.verts.length===2 && this.sandboxTravelEdges?.has(this.edgeBetween(vx[L.verts[0]],vy[L.verts[0]],vx[L.verts[1]],vy[L.verts[1]]))) {
+        L.real=true; L.playerRoad=true;
+      }
       L.pts = pts; L.cum = U.cumLen(pts);
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       for (const p of pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
@@ -2184,13 +2190,16 @@
     if (this.landFrac[c] < 0.5 || this.lu[c] === LU.WATER || this.lu[c] === LU.HILL || this.lu[c] === LU.AIRPORT || this.lu[c] === LU.LANDMARK || this.protectedId[c]) {
       return { ok: false, reason: '水域、山地、机场与保护用地不能改规划' };
     }
-    const same = this.plan[c] === landUse;
+    const same = this.plan[c] === landUse && this.planDistrict[c] === (districtId || 0) && this.planPreview[c];
     this.plan[c] = landUse; this.planPreview ||= new Uint8Array(this.N); this.planPreview[c] = 1;
     if (this.planDistrict) {
       this.planDistrict[c] = Number.isInteger(districtId) && this.planDistricts.some(d => d.id === districtId) ? districtId : 0;
       const district = this.planDistricts.find(d => d.id === this.planDistrict[c]); if (district) district.use = landUse;
     }
-    if (this.pop[c] + this.jobs[c] < 80) this.lu[c] = landUse;
+    if (this.emptySandbox) {
+      if (!this.pop[c] && !this.jobs[c]) this.lu[c] = landUse === LU.PARK ? LU.PARK : LU.RURAL;
+      this.plotQueue?.add(c);
+    } else if (this.pop[c] + this.jobs[c] < 80) this.lu[c] = landUse;
     this.dirty.add(c);
     this.version++;
     return { ok: true, changed: !same, developed: this.pop[c] + this.jobs[c] >= 80 };
@@ -2292,14 +2301,14 @@
     for (let c = 0; c < N; c++) {
       const L = this.lu[c];
       if (L === LU.WATER || L === LU.HILL || L === LU.PARK || L === LU.AIRPORT || L === LU.LANDMARK) continue;
-      if (this.emptySandbox && this.plan[c] === LU.RURAL) continue;
+      if (this.emptySandbox && (this.plan[c] === LU.RURAL || this.pop[c]+this.jobs[c]===0)) continue;
       if (!this.regionOpen[this.region[c]]) continue;
       const lf = this.landFrac[c] * (1 - this.taken[c]);
       if (lf <= 0.05) continue;
       const P = L === LU.RURAL ? this.plan[c] : L;
       const pf = PL ? PL.field[c] : 0;
-      const cr = resCap(P) * eraMul * lf * hills.homes[c] * (1 + GL.capR * pw * Math.min(1.5, pf));
-      const cj = jobCap(P, this.regions[this.region[c]].plan) * eraMul * lf * hills.jobs[c] * (1 + GL.capJ * pw * Math.min(2, pf));
+      const cr = (this.emptySandbox && (P === LU.COM || P === LU.IND) ? 0 : resCap(P)) * eraMul * lf * hills.homes[c] * (1 + GL.capR * pw * Math.min(1.5, pf));
+      const cj = (this.emptySandbox && P === LU.RES ? 0 : jobCap(P, this.regions[this.region[c]].plan)) * eraMul * lf * hills.jobs[c] * (1 + GL.capJ * pw * Math.min(2, pf));
       capR[c] = cr; capJ[c] = cj;
       if (!access[c]) continue;
       const i = c % W, j = (c / W) | 0;
@@ -2568,7 +2577,7 @@
   // ---------------- 存档 ----------------
   // 月结内原地更新的数组需要保留副本，路网和水域等整块替换的数据只保留旧引用。
   City.prototype.monthCheckpoint = function (year) {
-    const state = { ...this, dirty: new Set(this.dirty), sites: this.sites && new Map(this.sites),
+    const state = { ...this, buildSites:this.buildSites && {...this.buildSites}, plotQueue:this.plotQueue && new Set(this.plotQueue), dirty: new Set(this.dirty), sites: this.sites && new Map(this.sites),
       regions: this.regions.map(r => ({ ...r })), _replan: this._replan && { ...this._replan } };
     const fields = ['pop', 'jobs', 'bh', 'lu', 'plan', 'street', 'urbanYear', 'regionOpen', 'regionOpenDate',
       'protectedId', 'landmarkOn', 'eCls', 'eRail', 'eRailDet'];
@@ -2585,6 +2594,7 @@
     const out = {
       seed: this.seed,
       plan: U.packTyped(this.plan, 'u8'), planPreview: this.planPreview && this.planPreview.some ? U.packTyped(this.planPreview, 'u8') : undefined,
+      terrainEdits:this.terrainEdits, buildSites:this.buildSites,
       sandboxRoads: this.sandboxRoads && this.sandboxRoads.length ? this.sandboxRoads : undefined,
       sandboxSignals: this.sandboxSignals && this.sandboxSignals.length ? this.sandboxSignals : undefined,
       sandboxRoadStreetBase: this.sandboxRoadStreetBase && Object.keys(this.sandboxRoadStreetBase).length ? this.sandboxRoadStreetBase : undefined,
@@ -2770,6 +2780,17 @@
     // 玩家自定义用地规划在恢复历史/地形修订后覆盖生成规划；旧存档没有该字段时沿用原规则。
     if (s.plan) this.plan = chk(U.unpackTyped(s.plan), N);
     this.planPreview = s.planPreview ? chk(U.unpackTyped(s.planPreview), N) : new Uint8Array(N);
+    if (this.emptySandbox) {
+      this.buildSites=s.buildSites || {};
+      this.terrainEdits=s.terrainEdits || {};
+      const cells=Object.keys(this.terrainEdits).map(Number).filter(c=>Number.isInteger(c) && c>=0 && c<this.N);
+      for (const c of cells) {
+        const state=[this.lu[c],this.plan[c],this.planPreview[c],this.planDistrict[c],this.isPark[c]];
+        this.applyPlotTerrain(c,this.terrainEdits[c]);
+        [this.lu[c],this.plan[c],this.planPreview[c],this.planDistrict[c],this.isPark[c]]=state;
+      }
+      if (cells.length) this.refreshPlotTerrain(cells);
+    }
     // Newly defined park / protected areas retain their intended land use after upgrade.
     for (let c = 0; c < N; c++) if (this.regions[this.region[c]].park && this.landFrac[c] >= 0.5 && this.lu[c] === LU.RURAL) { this.lu[c] = this.plan[c] = LU.PARK; this.isPark[c] = 1; }
     this.eArt.fill(0); this.eName.fill(0); this.roadsBuilt.fill(0);

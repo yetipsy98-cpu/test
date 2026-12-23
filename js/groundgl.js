@@ -730,6 +730,15 @@
     for (const f of feats) { b.feature(f); const q = f.edge; if (q) for (let k = 0; k + 3 < q.length; k += 4) e.seg(q[k], q[k + 1], q[k + 2], q[k + 3], 0, 0, 0); }
     if (b.n) { const geo = b.geometry(); this.fill('reclaim', -87, geo, { water: true }); this.fill('reclaimTop', -62, geo.clone(), { water: true }); }
     else { this.drop('reclaim'); this.drop('reclaimTop'); }
+    const painted={fill:new FanBuf(),hill:new FanBuf(),water:new FanBuf()};
+    for(const [key,kind] of Object.entries(city.terrainEdits || {})){
+      const x=key%city.W,y=Math.floor(key/city.W);
+      painted[kind].ring([x,y,x+1,y,x+1,y+1,x,y+1]);
+    }
+    for(const [kind,buf] of Object.entries(painted)){
+      const layer=this.fill('paint'+kind,-86,buf.n?buf.geometry():null,{water:kind==='water'});
+      if(layer && kind!=='water') layer.mat.stencilWriteMask=CNT|ST.water;
+    }
     lineLayer(this, 'reclaimEdge', -89, e, { ww: 0.05, wp: 2.4 });
   };
   // 跑道、城墙（按年份）、校园展馆底板与地标设施平面（按开放的地标、设施与主题）
@@ -831,6 +840,7 @@
     set('woods', G.wood); set('reserveHill', G.hill[0], 0.85); set('reserveSand', (G.sand || G.hill)[0], 0.85); set('parks', G.park); set('parkEdge', G.parkEdge);
     if (this.S.uDetail.value) set('shore', TH.night ? '#295363' : '#70958a');
     else { const w = parseColor(G.water), k = TH.night ? 0.07 : 0.14; set('shore', [Math.round((w[0] + (1 - w[0]) * k) * 255), Math.round((w[1] + (1 - w[1]) * k) * 255), Math.round((w[2] + (1 - w[2]) * k) * 255), 1]); }
+    set('paintfill',G.land);set('painthill',G.hill[0]);set('paintwater',G.water);
     set('bank', G.bank); set('reclaimEdge', G.bank); set('water', G.water); set('reclaim', G.water); set('reclaimTop', G.water); set('waterLine', G.water);
     set('railCase', RD.railCase); set('railCore', RD.rail); set('joinCase', RD.railCase); set('joinCore', RD.rail); set('joinDash', RD.railCase, 0.55);
     set('stCase', RD.localCase); set('r2Case', RD.collCase); set('r3Case', RD.artCase); set('linkCase', RD.expCase); set('r4Case', RD.expCase);
@@ -932,7 +942,7 @@
   // ---------------- 每帧 ----------------
   GroundGL.prototype.sync = function (R, alpha) {
     const city = R.game.city;
-    if (this.city !== city) this.buildStatic(R);
+    if (this.city !== city || (city.emptySandbox && this.roadGeometry!==city.roadWays)) {this.buildStatic(R);this.roadGeometry=city.roadWays;}
     this.surface = R.th; this.surfaceKey = R.themeName;
     this.S.uNight.value = R.th.night ? 1 : 0;
     const L=this.V.sunDir;

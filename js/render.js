@@ -185,7 +185,7 @@
       s.roads = c.roadGroups; any = true;
     }
     if (s.geoVer !== c.geoVer || s.terrainVer !== c.terrainVer) {
-      msg.terrain = { wmask: c.wmask, bmask: c.bmask, landFrac: c.landFrac, wood: c.wood, terrainVer: c.terrainVer, terrainYear: c.terrainYear, reclaim: c.reclaimWater ? c.reclaimWater() : [] };
+      msg.terrain = { terrainEdits:c.terrainEdits, wmask: c.wmask, bmask: c.bmask, landFrac: c.landFrac, wood: c.wood, terrainVer: c.terrainVer, terrainYear: c.terrainYear, reclaim: c.reclaimWater ? c.reclaimWater() : [] };
       s.geoVer = c.geoVer; s.terrainVer = c.terrainVer; any = true;
     }
     if (s.version !== c.version) {
@@ -1410,6 +1410,11 @@
       if (!inBox(l.bbox, 0.5)) continue;
       ctx.strokeStyle = GROUND.water; ctx.lineWidth = Math.max(l.w, px * 1.5);
       ctx.stroke(this.featurePath(l, false));
+    }
+    if(city.terrainEdits) for(let j=j0;j<j1;j++) for(let i=i0;i<i1;i++){
+      const kind=city.terrainEdits[j*W+i]; if(!kind) continue;
+      ctx.fillStyle=kind==='water'?GROUND.water:kind==='hill'?GROUND.hill[0]:GROUND.land;
+      ctx.fillRect(i,j,1,1);
     }
     // 2D 建筑占地（近景才显示，保持平面图简洁）
     if (lvl >= 32) {
@@ -4134,6 +4139,7 @@
     if (CM.Grid) CM.Grid.draw(ctx, this);
     // 列车的载客量和标注由上层绘制，车辆与行人模型由 Actors3D 绘制。
     const agents = this.agentsOn && this.layerFade < 0.5 ? CM.agents : null;
+    if (!v3on && g.emptySandbox) CM.drawBuiltRoads(ctx,this,g);
     if (!v3on && agents) {
       const alpha = (1 - under) * (1 - this.layerFade);
       if (alpha > 0) agents.drawAll(ctx, this, alpha);

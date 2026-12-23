@@ -226,6 +226,8 @@
       tb('signal', 'car', '信号灯', 'tool.signal', function () { self.tools.setTool('signal'); }),
       tb('edit', 'pencil', '修改', 'tool.edit', function () { self.tools.setTool('edit'); }),
       tb('demolish', 'bulldozer', '拆除', 'tool.demolish', function () { self.tools.setTool('demolish'); }, 'danger'),
+      tb('terrain','map','地形','tool.terrain',()=>self.tools.setTool('terrain')),
+      tb('parcel','map','地块信息','tool.parcel',()=>self.tools.setTool('parcel')),
       tb('zone', 'map', '城市规划', 'tool.zone', function () { self.tools.setTool('zone'); }));
     // 工具条上方：建设草案栏 + 当前工具的选项条（线路、建设方式、车站规模）
     this.draftbar = h('div', { id: 'draftbar', class: 'glass hidden' });
@@ -750,6 +752,16 @@
     if (force || now - this.lastSlow > 1000) {
       this.lastSlow = now;
       this.updateBanner();
+      if(g.emptySandbox) {
+        if(['zone','terrain','parcel'].includes(this.tools.tool) && !this.toolopts.querySelector('input:focus,select:focus')) this.renderToolOpts();
+        const key=g.id+'|'+g.clock.y+'|'+g.clock.m+'|'+g.city.version;
+        if(key!==this._needKey) {
+          this._needKey=key;
+          const d=g.city.planDemand(g.clock.y+(g.clock.m-1)/12);
+          this.tbtns.zone.setAttribute('data-tip','住宅 '+Math.round(d.people)+' 人 · 商业 '+Math.round(d.commercial)+' 岗 · 工业 '+Math.round(d.industrial)+' 岗');
+          this.tbtns.zone.querySelector('.lb').textContent='城市规划 · '+Math.round(d.people)+' 人';
+        }
+      } else this.tbtns.zone.querySelector('.lb').textContent='城市规划';
       this.renderDraftbar();
       if (now - this.lastAuto > 5 * 60 * 1000 && this.save.state !== 'saving' && !this.isSaved() && CM.Settings.get('autosave')) this.doAutosave();
     }
@@ -1252,6 +1264,8 @@
   UI.prototype.renderToolbar = function () {
     const g = this.g(), t = this.tools ? this.tools.tool : 'select';
     for (const k of ['select', 'station', 'line', 'road', 'bus', 'edit', 'demolish']) this.tbtns[k].classList.toggle('on', t === k);
+    for(const k of ['terrain','parcel']) this.tbtns[k].classList.toggle('hidden',!g?.emptySandbox);
+    for(const k of ['terrain','parcel','zone']) this.tbtns[k].classList.toggle('on',t===k);
     this.tbtns.road.classList.toggle('hidden', !g || !g.econ.isFree());
     this.tbtns.bus.classList.toggle('hidden', !g || !g.econ.isFree());
     // 当前工具的滑动高亮
@@ -1420,7 +1434,7 @@
     const colorLine = T.chain && net.lines[T.lineChoice];
     const lineColor = colorLine ? colorLine.color : T.nextLineColor(true);
     const nMulti = this.multi ? this.multi.stations.size + this.multi.segs.size : 0;
-    const key = [T.tool, gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, T.linePurpose, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.zoneDistrictId, T.tool === 'zone' ? g.clock.m : 0, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busType, T.busDepot, T.busTerminal, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
+    const key = [T.tool,T.terrainKind,T.terrainBrush,T.plotCell,['zone','parcel','terrain'].includes(T.tool)?[g.city.version,g.clock.m,g.clock.d,g.speed].join('.'):'', gate ? gate.id + ':' + gate.tollRate : '', this.selection && this.selection.id || '', T.chain, T.lineChoice, T.buildType, T.stationSize, T.platLen, T.platForm, T.stationMode, T.linkFrom, T.linkWidth, T.curveMode, T.pointMode, T.bends.length, T.newLineSpeed, T.newLineSys, T.linePurpose, g.draft ? g.draft.ver : 0, g.clock.y, gridOn, snapOn, lineColor, nMulti, T.meas.pts.length, T.zoneType, T.zoneBrush, T.zoneDistrictId, T.tool === 'zone' ? g.clock.m : 0, T.roadClass, T.roadLevel, T.roadToll, T.roadStart ? T.roadStart.join(',') : '', T.facilityType, T.busType, T.busDepot, T.busTerminal, T.busDraft.length, T.busStopFlags.join(''), T.busPointMode, T.busBuses, T.busInterval, T.busFare, (g.busRoutes || []).map(r => [r.id,r.buses,r.interval,r.fare].join(':')).join(',')].join('|');
     if (key === this._toKey && !el.classList.contains('hidden')) return;
     const sameStep = el.dataset.tool === T.tool && el.dataset.chain === String(T.chain || '');
     const scrollTop = sameStep && !el.classList.contains('hidden') ? el.scrollTop : 0;
@@ -1457,7 +1471,14 @@
     const formCtl = () => grp('站台形式', h('select', { 'aria-label': '站台形式', onchange: e => { T.platForm = e.target.value; } }, M.PF_LIST.map(f => h('option', { value: f, selected: f === (T.platForm || M.defPf(T.buildType)) ? true : null }, M.pfName[f]))));
     this._replacingToolOpts = true;
     try { el.innerHTML = ''; } finally { this._replacingToolOpts = false; }
-    if (gate) {
+    if (T.tool==='parcel') {
+      const lines=Number.isInteger(T.plotCell)?g.city.plotText(T.plotCell,g.clock):['点击地图查看地块'];
+      el.append(...lines.map((v,i)=>h(i===0?'b':'div',{class:'note'},v)));
+    } else if (T.tool==='terrain') {
+      el.append(grp('地形',segc(T.terrainKind || 'fill',[['fill','填河 / 平整'],['hill','造山'],['water','开挖水域']],v=>T.terrainKind=v)),
+        grp('笔刷',segc(T.terrainBrush || 1,[[1,'1 格'],[3,'3×3 格'],[5,'5×5 格']],v=>T.terrainBrush=v)),
+        h('div',{class:'note'},'点击空闲地块修改地形。道路、建筑和已规划用地会保留。'));
+    } else if (gate) {
       el.append(hint('road', '此收费站连接到一段道路；只有车辆经过收费站所在路段时收费。', '调整收费站票价'),
         grp('每次通行费', segc(gate.tollRate, [[0, '免费'], [0.5, unitAmount(0.5) + '/次'], [1, unitAmount(1) + '/次'], [2, unitAmount(2) + '/次'], [3, unitAmount(3) + '/次'], [5, unitAmount(5) + '/次']], function (v) { if (g.city.setSandboxToll(gate.id, v)) { g.model.roadVer = -1; g.model.wake(2); g.touch(); self.markUnsaved(); g.invalidatePrediction('收费站票价已修改'); self.renderDraftbar(); } })),
         h('div', { class: 'note' }, '费用按每次经过本站收取；普通道路保持免费。'));
@@ -1531,6 +1552,8 @@
         onchange: function (e) { T.zoneDistrictId = Number(e.target.value) || 0; self.renderToolOpts(); } },
         h('option', { value: '0' }, '不指定新区'),
         districts.map(function (d) { return h('option', { value: String(d.id) }, d.name); }));
+      if(Number.isInteger(T.plotCell)) el.append(h('b',null,g.city.plotText(T.plotCell,g.clock)[1]));
+      if(!g.speed) el.append(h('div',{class:'note'},'游戏已暂停，按 ▶ 或推进日期可让工程完工。'));
       el.append(hint('map', '选用地类型并给新区命名；点击地图按笔刷规划。接通道路后，人口和岗位需求会推动新区逐步建成。', '选择用地和新区，再点地图规划'),
         grp('用地', segc(T.zoneType, choices.map(function (o) { return [o[0], o[1], o[2]]; }), function (v) { T.zoneType = v; })),
         grp('笔刷范围', segc(T.zoneBrush, [[1, '1 格'], [3, '3×3 格'], [5, '5×5 格']], function (v) { T.zoneBrush = v; })),
